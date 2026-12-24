@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Учебный To-Do трекер</title>
+<meta name="description" content="Учебный To-Do трекер: задачи, курсы, Pomodoro и календарь прогресса. Полностью локально."/>
+<meta name="theme-color" content="#0e0e12"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="To-Do"/>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/dexie@4.0.8/dist/dexie.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: { fontFamily: { sans: ['-apple-system','BlinkMacSystemFont','SF Pro Text','SF Pro Display','Segoe UI','Roboto','Helvetica','Arial','sans-serif'] } } } };
+</script>
+
+<style>
+  :root{ color-scheme: dark; }
+  html,body{ margin:0; background:#0e0e12; }
+  body{
+    color:#fff; min-height:100dvh;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+  *{ -webkit-tap-highlight-color:transparent; }
+  ::selection{ background:rgba(255,255,255,.22); }
+
+  /* ── Скроллбары в стиле приложения ─────────────────────────── */
+  *{ scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+  ::-webkit-scrollbar{ width:5px; height:5px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.14); border-radius:99px; }
+  ::-webkit-scrollbar-thumb:hover{ background:rgba(255,255,255,.3); }
+  .no-sb::-webkit-scrollbar{ display:none; } .no-sb{ scrollbar-width:none; }
+
+  /* ── Графитовый меш-фон ────────────────────────────────────── */
+  .bg-scene{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(60% 50% at 15% 0%, rgba(99,102,241,.14), transparent 62%),
+      radial-gradient(50% 42% at 88% 12%, rgba(100,210,255,.09), transparent 60%),
+      radial-gradient(55% 45% at 72% 98%, rgba(191,90,242,.10), transparent 65%),
+      radial-gradient(42% 36% at 12% 82%, rgba(48,209,88,.05), transparent 60%),
+      linear-gradient(165deg,#17171d 0%,#101015 46%,#0b0b10 100%);
+  }
+  .orb{ position:fixed; z-index:0; border-radius:50%; filter:blur(90px); pointer-events:none; }
+  .orb-a{ width:420px; height:420px; left:-140px; top:-90px;  background:radial-gradient(circle,rgba(99,102,241,.20),transparent 70%); animation:driftA 46s ease-in-out infinite alternate; }
+  .orb-b{ width:360px; height:360px; right:-120px; top:32%;   background:radial-gradient(circle,rgba(100,210,255,.12),transparent 70%); animation:driftB 38s ease-in-out infinite alternate; }
+  .orb-c{ width:460px; height:460px; left:16%; bottom:-180px; background:radial-gradient(circle,rgba(191,90,242,.13),transparent 70%); animation:driftC 52s ease-in-out infinite alternate; }
+  @keyframes driftA{ from{transform:translate(0,0) scale(1)} to{transform:translate(90px,70px) scale(1.12)} }
+  @keyframes driftB{ from{transform:translate(0,0) scale(1)} to{transform:translate(-70px,-90px) scale(1.15)} }
+  @keyframes driftC{ from{transform:translate(0,0) scale(1)} to{transform:translate(60px,-60px) scale(.92)} }
+  .grain{
+    position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  }
+
+  /* ── Материалы Liquid Glass ────────────────────────────────── */
+  .glass{
+    background:rgba(255,255,255,.055);
+    -webkit-backdrop-filter:blur(40px) saturate(150%); backdrop-filter:blur(40px) saturate(150%);
+    border:1px solid rgba(255,255,255,.09); border-top-color:rgba(255,255,255,.25);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.22), inset 0 0 26px rgba(255,255,255,.015), 0 18px 44px -20px rgba(0,0,0,.6);
+  }
+  .glass-soft{
+    background:rgba(255,255,255,.07);
+    -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px);
+    border:1px solid rgba(255,255,255,.1); border-top-color:rgba(255,255,255,.18);
+  }
+  .glass-strong{
+    background:rgba(24,24,30,.62);
+    -webkit-backdrop-filter:blur(44px) saturate(160%); backdrop-filter:blur(44px) saturate(160%);
+    border:1px solid rgba(255,255,255,.12); border-top-color:rgba(255,255,255,.28);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 24px 64px -16px rgba(0,0,0,.7);
+  }
+  .btn-primary{ background:#fff; color:#000; box-shadow:0 10px 28px -10px rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.12); }
+  .btn-primary:hover{ background:rgba(255,255,255,.92); }
+  .btn-primary:disabled{ opacity:.35; box-shadow:none; }
+  .btn-ghost{
+    background:rgba(255,255,255,.08); color:rgba(255,255,255,.85);
+    border:1px solid rgba(255,255,255,.1); border-top-color:rgba(255,255,255,.22);
+    -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+  }
+  .btn-ghost:hover{ background:rgba(255,255,255,.13); }
+  .btn-danger{ background:rgba(255,69,58,.12); border:1px solid rgba(255,69,58,.22); border-top-color:rgba(255,120,110,.3); color:#ff8a80; }
+  .btn-danger:hover{ background:rgba(255,69,58,.2); }
+  .btn-danger-solid{ background:#FF453A; color:#fff; box-shadow:0 10px 26px -10px rgba(255,69,58,.5); }
+  .btn-danger-solid:hover{ background:#ff5a50; }
+
+  .field{
+    background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:16px;
+    color:#fff; font-size:16px; transition:border-color .2s, box-shadow .2s, background .2s;
+  }
+  .field::placeholder{ color:rgba(255,255,255,.28); }
+  .field:focus{ outline:none; border-color:rgba(255,255,255,.32); background:rgba(255,255,255,.07); box-shadow:0 0 0 3px rgba(255,255,255,.07); }
+
+  .seg{ display:flex; gap:2px; padding:3px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); }
+  .seg button{ border-radius:999px; transition:all .25s cubic-bezier(.4,0,.2,1); color:rgba(255,255,255,.45); font-weight:500; }
+  .seg button.on{ background:rgba(255,255,255,.15); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 2px 8px rgba(0,0,0,.3); }
+
+  /* ── Анимации ──────────────────────────────────────────────── */
+  @keyframes screenIn{ from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none} }
+  .screen-in{ animation:screenIn .4s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes riseIn{ from{opacity:0; transform:translateY(10px) scale(.98)} to{opacity:1; transform:none} }
+  .rise-in{ animation:riseIn .45s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes sheetUp{ from{transform:translateY(100%)} to{transform:none} }
+  .sheet-up{ animation:sheetUp .42s cubic-bezier(.32,.72,0,1) both; }
+  @keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+  .fade-in{ animation:fadeIn .3s ease both; }
+  @keyframes pushIn{ from{transform:translateX(100%)} to{transform:none} }
+  .push-in{ animation:pushIn .38s cubic-bezier(.32,.72,0,1) both; }
+  @keyframes toastIn{ from{opacity:0; transform:translate(-50%,12px) scale(.96)} to{opacity:1; transform:translate(-50%,0) scale(1)} }
+  .toast-in{ animation:toastIn .35s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes checkPop{ 0%{transform:scale(.5)} 60%{transform:scale(1.2)} 100%{transform:scale(1)} }
+  .check-pop{ animation:checkPop .3s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pulseDot{ 0%,100%{opacity:1} 50%{opacity:.3} }
+  .pulse-dot{ animation:pulseDot 1.6s ease-in-out infinite; }
+  @keyframes bootPulse{ 0%,100%{opacity:.5; transform:scale(.96)} 50%{opacity:1; transform:scale(1)} }
+  .boot{ min-height:100dvh; display:grid; place-items:center; }
+  .boot-inner{ animation:bootPulse 1.6s ease-in-out infinite; text-align:center; }
+  @media (prefers-reduced-motion:reduce){
+    *{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg-scene"></div>
+  <div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div>
+  <div class="grain"></div>
+
+  <div id="root">
+    <div class="boot"><div class="boot-inner">
+      <div style="width:56px;height:56px;margin:0 auto 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);display:grid;place-items:center">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+      </div>
+      <p style="font-size:13px;color:rgba(255,255,255,.45);margin:0">Учебный To-Do трекер</p>
+    </div></div>
+  </div>
+
+  <script>
+    // PWA-манифест и иконки (best-effort, не ломает приложение при file://)
+    try{
+      var icon = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='#15151b'/><path d='M30 52l14 14 26-30' stroke='#fff' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+      var m = { name:"Учебный To-Do трекер", short_name:"To-Do", start_url:location.href.split('#')[0], display:"standalone", background_color:"#0e0e12", theme_color:"#0e0e12", icons:[{src:icon,sizes:"any",type:"image/svg+xml",purpose:"any"}] };
+      var l=document.createElement('link'); l.rel='manifest'; l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(m)); document.head.appendChild(l);
+      var f=document.createElement('link'); f.rel='icon'; f.href=icon; document.head.appendChild(f);
+      var a=document.createElement('link'); a.rel='apple-touch-icon'; a.href=icon; document.head.appendChild(a);
+    }catch(e){}
+    window.addEventListener('load', function(){
+      if(!window.React || !window.ReactDOM || !window.Babel){
+        document.getElementById('root').innerHTML =
+          '<div class="boot"><div style="max-width:300px;text-align:center;padding:24px;border-radius:24px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)">'+
+          '<p style="font-weight:700;margin:0 0 8px">Нет соединения</p>'+
+          '<p style="font-size:13px;color:rgba(255,255,255,.5);margin:0">Для первой загрузки библиотек нужен интернет. Подключитесь и обновите страницу — дальше всё работает офлайн.</p></div></div>';
+      }
+    });
+  </script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+/* ═══════════════ Хелперы ═══════════════ */
+const p2 = n => String(n).padStart(2,'0');
+const fmtKey = d => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const addDays = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
+const keyToDate = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
+const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const WD = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const WD_FULL = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+const plural = (n,f) => { const a=Math.abs(n)%100, b=a%10; if(a>10&&a<20)return f[2]; if(b>1&&b<5)return f[1]; if(b===1)return f[0]; return f[2]; };
+const fmtClock = s => `${p2(Math.floor(s/60))}:${p2(s%60)}`;
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+
+const IOS_COLORS = [
+  {name:'Синий', v:'#0A84FF'}, {name:'Голубой', v:'#64D2FF'}, {name:'Зелёный', v:'#30D158'}, {name:'Жёлтый', v:'#FFD60A'},
+  {name:'Оранжевый', v:'#FF9F0A'}, {name:'Красный', v:'#FF453A'}, {name:'Фиолетовый', v:'#BF5AF2'}, {name:'Розовый', v:'#FF375F'},
+];
+
+/* ═══════════════ Dexie.js (схема из spec.md, готова к v2) ═══════════════ */
+let db = null, STORAGE_OK = false;
+try{
+  if(typeof Dexie !== 'undefined'){
+    db = new Dexie('StudyTodoTrackerDB');
+    db.version(1).stores({
+      courses: 'id, title, createdAt',
+      tasks: 'id, courseId, date, type',          // isCompleted/completedAt/contentMarkdown — поля без индекса (v2: Markdown-уроки, ZIP-импорт)
+      activityLogs: 'date',
+    });
+  }
+}catch(e){ db = null; }
+
+const sPut  = (t,o) => { if(STORAGE_OK && db){ try{ db[t].put(o).catch(console.warn); }catch(e){ console.warn(e); } } };
+const sDel  = (t,k) => { if(STORAGE_OK && db){ try{ db[t].delete(k).catch(console.warn); }catch(e){ console.warn(e); } } };
+const sBulk = (t,a) => { if(STORAGE_OK && db && a.length){ try{ db[t].bulkPut(a).catch(console.warn); }catch(e){ console.warn(e); } } };
+const sClearAll = () => { if(STORAGE_OK && db){ ['courses','tasks','activityLogs'].forEach(t=>{ try{ db[t].clear().catch(console.warn); }catch(e){} }); } };
+
+const loadAll = async () => {
+  if(!db) throw new Error('no db');
+  await Promise.race([ db.open(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),3000)) ]);
+  const [c,t,l] = await Promise.all([ db.courses.toArray(), db.tasks.toArray(), db.activityLogs.toArray() ]);
+  return {c,t,l};
+};
+
+/* ═══════════════ Настройки ═══════════════ */
+const DEF_SETTINGS = { workMin:25, breakMin:5, sound:true };
+const clampSettings = s => ({
+  workMin: Math.min(90, Math.max(5, Math.round(+s.workMin) || 25)),
+  breakMin: Math.min(30, Math.max(1, Math.round(+s.breakMin) || 5)),
+  sound: s.sound !== false,
+});
+const loadSettings = () => { try{ return clampSettings({...DEF_SETTINGS, ...JSON.parse(localStorage.getItem('st_settings')||'{}')}); }catch(e){ return {...DEF_SETTINGS}; } };
+
+/* ═══════════════ Звук завершения сессии ═══════════════ */
+let AC = null;
+const ensureAudio = () => { try{ if(!AC){ const C=window.AudioContext||window.webkitAudioContext; if(C) AC=new C(); } if(AC && AC.state==='suspended') AC.resume(); }catch(e){} };
+const chime = soft => { try{
+  if(!AC) return;
+  const t0 = AC.currentTime, notes = soft ? [523.25,659.25] : [659.25,880];
+  notes.forEach((f,i)=>{
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type='sine'; o.frequency.value=f;
+    const st=t0+i*0.14;
+    g.gain.setValueAtTime(0.0001,st);
+    g.gain.exponentialRampToValueAtTime(0.16,st+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,st+0.7);
+    o.connect(g); g.connect(AC.destination); o.start(st); o.stop(st+0.75);
+  });
+}catch(e){} };
+
+/* ═══════════════ Блокировка скролла (счётчик) ═══════════════ */
+let locks = 0;
+const lockScroll   = () => { locks++; document.body.style.overflow='hidden'; };
+const unlockScroll = () => { locks=Math.max(0,locks-1); if(!locks) document.body.style.overflow=''; };
+
+/* ═══════════════ Стартовые данные ═══════════════ */
+function buildSeed(){
+  const now = new Date();
+  const K = o => fmtKey(addDays(now,o));
+  const at = (o,h=18) => { const d=addDays(now,o); return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,0).getTime(); };
+  const courses = [
+    { id:uid(), title:'Веб-разработка',      color:'#0A84FF', createdAt:at(-14,10) },
+    { id:uid(), title:'Английский язык',     color:'#30D158', createdAt:at(-14,10) },
+    { id:uid(), title:'Математика',          color:'#BF5AF2', createdAt:at(-13,10) },
+    { id:uid(), title:'Дизайн интерфейсов',  color:'#FF375F', createdAt:at(-12,10) },
+  ];
+  const [web,eng,math,design] = courses.map(c=>c.id);
+  const T = (courseId,title,o,done,type='todo') => ({
+    id:uid(), courseId, title, date:K(o), type,
+    isCompleted:!!done, completedAt: done ? (o===0 ? Date.now() : at(o)) : null, contentMarkdown:null,
+  });
+  const tasks = [
+    // Уроки (материалы курсов)
+    T(web,'Flexbox и Grid: практика',-6,1,'lesson'), T(web,'React: компоненты и props',-5,1,'lesson'),
+    T(web,'React: хуки useState и useEffect',-2,1,'lesson'), T(web,'TypeScript: базовые типы',-1,1,'lesson'),
+    T(web,'Dexie.js и IndexedDB',-1,0,'lesson'), T(web,'Vite: сборка и деплой',0,0,'lesson'),
+    T(web,'REST API и fetch',0,0,'lesson'), T(web,'PWA и service workers',0,0,'lesson'),
+    T(eng,'Unit 4: IT Vocabulary',-7,1,'lesson'), T(eng,'Present Perfect vs Past Simple',-4,1,'lesson'),
+    T(eng,'Аудирование: подкаст о стартапах',-12,1,'lesson'), T(eng,'Unit 5: Job Interview',0,0,'lesson'),
+    T(eng,'Эссе: My career in IT',0,0,'lesson'), T(eng,'Phrasal verbs: work & study',0,0,'lesson'),
+    T(math,'Производные: правила',-9,1,'lesson'), T(math,'Интегралы: введение',-10,1,'lesson'),
+    T(math,'Пределы функций',0,0,'lesson'), T(math,'Тригонометрия: формулы',0,0,'lesson'), T(math,'Задачи на оптимизацию',0,0,'lesson'),
+    T(design,'Цвет и контраст в UI',-2,1,'lesson'), T(design,'Глассморфизм: теория',-1,1,'lesson'),
+    T(design,'Прототип в Figma',0,0,'lesson'), T(design,'Анимации и микровзаимодействия',0,0,'lesson'),
+    // Прошлые задачи
+    T(web,'Свёрстать hero-секцию лендинга',-1,1), T(eng,'Выучить 20 слов: IT-лексика',-2,1),
+    T(math,'Решить 10 задач на производные',-4,1), T(design,'Сделать мудборд для проекта',-6,1),
+    T(web,'Подготовить конспект по React',-3,0), T(eng,'Домашка: эссе на английском',-8,0),
+    // Сегодня
+    T(web,'Свёрстать карточку товара на Tailwind',0,0), T(web,'Практика: 30 минут TypeScript',0,0),
+    T(eng,'Выучить 15 новых слов',0,1), T(math,'Разобрать задачу по интегралам',0,0),
+    T(design,'Нарисовать иконки для трекера',0,1),
+    // Завтра
+    T(web,'Доделать секцию отзывов',1,0), T(null,'Созвон с ментором в 18:00',1,0), T(eng,'Повторить слова (карточки)',1,0),
+  ];
+  const focus = { [K(-1)]:50,[K(-2)]:25,[K(-4)]:25,[K(-5)]:50,[K(-6)]:25,[K(-7)]:25,[K(-9)]:50,[K(-10)]:25,[K(-12)]:25,[K(0)]:25 };
+  const counts = {};
+  tasks.forEach(t=>{ if(t.completedAt){ const k=fmtKey(new Date(t.completedAt)); counts[k]=(counts[k]||0)+1; } });
+  const keys = new Set([...Object.keys(counts), ...Object.keys(focus)]);
+  const logs = [...keys].map(date=>({ date, completedCount:counts[date]||0, focusMinutes:focus[date]||0 }));
+  return { courses, tasks, logs };
+}
+
+/* ═══════════════ Иконки ═══════════════ */
+const PATHS = {
+  plus:<path d="M12 5v14M5 12h14"/>,
+  check:<path d="M5 12.5l4.5 4.5L19 7"/>,
+  x:<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>,
+  minus:<path d="M6 12h12"/>,
+  chevL:<path d="M14.5 6l-6 6 6 6"/>,
+  chevR:<path d="M9.5 6l6 6-6 6"/>,
+  back:<g><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></g>,
+  today:<g><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8.8 12.4l2.3 2.3 4.4-4.9"/></g>,
+  book:<g><path d="M12 6.5C10 5 7 4.7 4 5.2v13.4c3-.5 6-.2 8 1.3 2-1.5 5-1.8 8-1.3V5.2c-3-.5-6-.2-8 1.3z"/><path d="M12 6.5v13.4"/></g>,
+  cal:<g><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g>,
+  gear:<g><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></g>,
+  play:<path d="M8.2 5.4v13.2a.7.7 0 0 0 1.06.6l10.4-6.6a.7.7 0 0 0 0-1.2L9.26 4.8a.7.7 0 0 0-1.06.6z" fill="currentColor" stroke="none"/>,
+  pause:<g fill="currentColor" stroke="none"><rect x="7" y="5.5" width="3.4" height="13" rx="1.3"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1.3"/></g>,
+  reset:<g><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></g>,
+  trash:<g><path d="M4.5 7h15"/><path d="M9.5 7V4.8a1.3 1.3 0 0 1 1.3-1.3h2.4a1.3 1.3 0 0 1 1.3 1.3V7"/><path d="M6.3 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.6a1.5 1.5 0 0 0 1.5-1.3L17.7 7"/><path d="M10 11v6M14 11v6"/></g>,
+  edit:<g><path d="M15.8 4.9l3.3 3.3L8.6 18.7 4 20l1.3-4.6L15.8 4.9z"/><path d="M13.8 6.9l3.3 3.3"/></g>,
+  download:<g><path d="M12 4v11M7.5 11L12 15.5 16.5 11"/><path d="M5 19.5h14"/></g>,
+  upload:<g><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19.5h14"/></g>,
+  vol:<g><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4.3 4.3 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></g>,
+  volX:<g><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>,
+  search:<g><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.8-3.8"/></g>,
+  clock:<g><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></g>,
+  flame:<path d="M12 3c1 3 4 5.2 4 8.6a4.9 4.9 0 0 1-4 4.9 4.9 4.9 0 0 1-4-4.9c0-1.6.7-3 1.6-4.2.4 1.1 1 1.9 2 2.4C11.4 7.6 11.6 5.2 12 3z"/>,
+  sparkle:<g><path d="M12 4l1.6 4.9 4.9 1.6-4.9 1.6L12 17l-1.6-4.9-4.9-1.6 4.9-1.6L12 4z"/><path d="M18.5 15.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1z"/></g>,
+  alert:<g><path d="M12 4L2.8 19.5h18.4L12 4z"/><path d="M12 10v4.2"/><path d="M12 16.8v.2"/></g>,
+  layers:<g><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13.5l9 5 9-5"/></g>,
+  swap:<g><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></g>,
+};
+const I = ({n,s=22,c='',w=1.8}) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w}
+       strokeLinecap="round" strokeLinejoin="round" className={c} aria-hidden="true">{PATHS[n]}</svg>
+);
+
+/* ═══════════════ Атомы UI ═══════════════ */
+const IconBtn = ({n,label,onClick,className='',s=17}) => (
+  <button type="button" aria-label={label} title={label} onClick={onClick}
+    className={`grid place-items-center rounded-full transition-all duration-200 active:scale-90 ${className}`}>
+    <I n={n} s={s}/>
+  </button>
+);
+const Seg = ({items,value,onChange,small=false,className=''}) => (
+  <div className={`seg ${className}`}>
+    {items.map(it=>(
+      <button key={it.v} type="button" onClick={()=>onChange(it.v)}
+        className={`${value===it.v?'on':''} ${small?'px-3 py-1 text-[12px]':'flex-1 py-1.5 text-[13px]'} transition-all active:scale-95`}>
+        {it.label}
+      </button>
+    ))}
+  </div>
+);
+const Check = ({done,onToggle,size=26,label='Отметить выполнение'}) => (
+  <button type="button" aria-pressed={done} aria-label={label} onClick={onToggle}
+    style={{width:size,height:size}}
+    className={`shrink-0 rounded-full grid place-items-center transition-all duration-200 active:scale-90 ${
+      done ? 'bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.25)]'
+           : 'border-[1.5px] border-white/25 bg-white/[0.03] text-transparent hover:border-white/50'}`}>
+    {done && <I n="check" s={Math.round(size*0.55)} w={2.8} c="check-pop"/>}
+  </button>
+);
+const CourseTag = ({course}) => (
+  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/10 px-2.5 py-[3px] text-[11px] font-medium text-white/65 max-w-[140px]">
+    <span className="w-1.5 h-1.5 rounded-full shrink-0"
+      style={{ background: course ? course.color : 'rgba(255,255,255,0.35)', boxShadow: course ? `0 0 8px ${course.color}55` : 'none' }}/>
+    <span className="truncate">{course ? course.title : 'Без курса'}</span>
+  </span>
+);
+const Bar = ({value,className=''}) => (
+  <div className={`h-1 rounded-full bg-white/10 overflow-hidden ${className}`}>
+    <div className="h-full rounded-full bg-white/85 transition-all duration-500" style={{width:`${Math.round(Math.min(1,Math.max(0,value))*100)}%`}}/>
+  </div>
+);
+const Switch = ({on,onChange,label}) => (
+  <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={()=>onChange(!on)}
+    className={`w-[46px] h-[28px] rounded-full p-[3px] shrink-0 transition-colors duration-300 active:scale-95 ${on?'bg-white':'bg-white/15'}`}>
+    <span className={`block w-[22px] h-[22px] rounded-full shadow transition-transform duration-300 ${on?'translate-x-[18px] bg-[#0c0c10]':'translate-x-0 bg-white/80'}`}/>
+  </button>
+);
+const Stepper = ({value,onChange,min,max,step,unit='мин'}) => (
+  <div className="flex items-center gap-1.5">
+    <IconBtn n="minus" label="Уменьшить" onClick={()=>onChange(Math.max(min,value-step))}
+      className={`w-8 h-8 btn-ghost ${value<=min?'opacity-30 pointer-events-none':''}`}/>
+    <span className="min-w-[62px] text-center text-[15px] font-semibold tabular-nums">{value} {unit}</span>
+    <IconBtn n="plus" label="Увеличить" onClick={()=>onChange(Math.min(max,value+step))}
+      className={`w-8 h-8 btn-ghost ${value>=max?'opacity-30 pointer-events-none':''}`}/>
+  </div>
+);
+const SectionTitle = ({children,className=''}) => (
+  <h3 className={`text-[11px] uppercase tracking-[0.14em] text-white/35 font-semibold px-1 mb-2 ${className}`}>{children}</h3>
+);
+const PageHeader = ({title,sub,onAdd,addLabel}) => (
+  <header className="flex items-start justify-between pt-1">
+    <div className="min-w-0">
+      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      {sub && <p className="text-[13px] text-white/40 mt-1 truncate">{sub}</p>}
+    </div>
+    {onAdd && (
+      <button type="button" aria-label={addLabel} title={addLabel} onClick={onAdd}
+        className="btn-primary w-11 h-11 rounded-full grid place-items-center shrink-0 transition-all duration-200 active:scale-90">
+        <I n="plus" s={22} w={2.4}/>
+      </button>
+    )}
+  </header>
+);
+const Empty = ({icon='sparkle',title,sub,cta,onCta}) => (
+  <div className="glass rounded-3xl p-6 text-center rise-in">
+    <div className="w-14 h-14 rounded-full glass-soft grid place-items-center mx-auto text-white/50"><I n={icon} s={26}/></div>
+    <p className="font-semibold text-[15px] mt-3">{title}</p>
+    {sub && <p className="text-[13px] text-white/40 mt-1 leading-relaxed">{sub}</p>}
+    {cta && <button type="button" onClick={onCta} className="btn-primary h-11 px-6 rounded-full font-semibold text-[14px] mt-4 transition-all active:scale-95">{cta}</button>}
+  </div>
+);
+
+/* ═══════════════ Карточка задачи ═══════════════ */
+const TaskRow = ({task,course,onToggle,onEdit,onDelete,delay=0}) => (
+  <article className="glass rounded-3xl p-4 flex items-start gap-3 rise-in" style={{animationDelay:`${delay}ms`}}>
+    <Check done={task.isCompleted} onToggle={onToggle}/>
+    <div className="flex-1 min-w-0 pt-0.5">
+      <p className={`text-[15px] font-medium leading-snug break-words line-clamp-2 transition-colors duration-300 ${task.isCompleted?'line-through text-white/35':'text-white/90'}`}>{task.title}</p>
+      <div className="mt-1.5"><CourseTag course={course}/></div>
+    </div>
+    <div className="flex gap-0.5 shrink-0 -mr-1 -mt-0.5">
+      <IconBtn n="edit" label="Редактировать" onClick={onEdit} className="w-8 h-8 text-white/40 hover:text-white/85 hover:bg-white/10"/>
+      <IconBtn n="trash" label="Удалить" onClick={onDelete} className="w-8 h-8 text-white/40 hover:text-[#ff8a80] hover:bg-white/10"/>
+    </div>
+  </article>
+);
+
+/* ═══════════════ Pomodoro-плитка (в общем потоке, скроллится) ═══════════════ */
+function TimerCard({mode,running,left,total,onStartPause,onReset,onMode,focusToday,sound,onSound}){
+  return (
+    <section className="glass rounded-3xl p-4 rise-in" aria-label="Pomodoro-таймер">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className={`w-1.5 h-1.5 rounded-full ${running?'bg-white pulse-dot':'bg-white/20'}`}/>
+          <span className="text-[10px] uppercase tracking-[0.22em] text-white/35 font-semibold">Pomodoro</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Seg small items={[{v:'work',label:'Работа'},{v:'break',label:'Отдых'}]} value={mode} onChange={onMode}/>
+          <IconBtn n={sound?'vol':'volX'} label={sound?'Выключить звук':'Включить звук'} onClick={()=>onSound(!sound)}
+            className={`w-8 h-8 hover:bg-white/10 ${sound?'text-white/60':'text-white/30'}`}/>
+        </div>
+      </div>
+      <div className="flex items-center justify-between mt-3 gap-3">
+        <div>
+          <div role="timer" className="text-[50px] leading-none font-light tabular-nums tracking-tight text-white">{fmtClock(left)}</div>
+          <p className="text-[11px] text-white/35 mt-2">
+            {mode==='work' ? 'Фокус-сессия' : 'Перерыв'} · сегодня {focusToday} мин фокуса
+          </p>
+        </div>
+        <div className="flex items-start gap-3 shrink-0">
+          <div className="flex flex-col items-center gap-1">
+            <IconBtn n="reset" label="Сбросить таймер" onClick={onReset} s={19} className="w-11 h-11 btn-ghost"/>
+            <span className="text-[10px] text-white/40">Сброс</span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <button type="button" aria-label={running?'Пауза':'Старт'} onClick={onStartPause}
+              className="btn-primary w-14 h-14 rounded-full grid place-items-center transition-all duration-200 active:scale-90">
+              <I n={running?'pause':'play'} s={24}/>
+            </button>
+            <span className="text-[10px] text-white/40">{running?'Пауза':'Старт'}</span>
+          </div>
+        </div>
+      </div>
+      <Bar value={total>0 ? left/total : 0} className="mt-4"/>
+    </section>
+  );
+}
+
+/* ═══════════════ Экран «Сегодня» ═══════════════ */
+function TodayScreen({day,setDay,todayK,tomorrowK,tasks,courseMap,filter,setFilter,streak,onAdd,onEdit,onDelete,onToggle,timer}){
+  const dateK = day==='today' ? todayK : tomorrowK;
+  const d = keyToDate(dateK);
+  const dayTasks = tasks.filter(t=>t.type==='todo' && t.date===dateK);
+  const done = dayTasks.filter(t=>t.isCompleted).length;
+  const shown = [...dayTasks]
+    .filter(t=> filter==='all' ? true : filter==='active' ? !t.isCompleted : t.isCompleted)
+    .sort((a,b)=>(a.isCompleted?1:0)-(b.isCompleted?1:0));
+  const chips = [
+    {v:'all', label:'Все', n:dayTasks.length},
+    {v:'active', label:'Активные', n:dayTasks.length-done},
+    {v:'done', label:'Готово', n:done},
+  ];
+  return (
+    <div>
+      <PageHeader title="Сегодня" sub={`${cap(WD_FULL[d.getDay()])}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`}
+        onAdd={onAdd} addLabel="Новая задача"/>
+      <Seg className="mt-4" items={[{v:'today',label:'Сегодня'},{v:'tomorrow',label:'Завтра'}]} value={day} onChange={setDay}/>
+
+      <div className="glass rounded-3xl p-4 mt-3">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] uppercase tracking-[0.14em] text-white/35 font-semibold">
+            {day==='today'?'Выполнено сегодня':'План на завтра'}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white/60" title="Серия продуктивных дней">
+            <I n="flame" s={13} c="text-white/70"/>{streak} {plural(streak,['день','дня','дней'])}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 mt-2.5">
+          <span className="text-[22px] font-semibold tabular-nums leading-none">{done}<span className="text-white/35 text-[15px] font-normal"> из {dayTasks.length}</span></span>
+          <Bar value={dayTasks.length?done/dayTasks.length:0} className="flex-1"/>
+          <span className="text-[12px] text-white/45 tabular-nums w-9 text-right">{dayTasks.length?Math.round(done/dayTasks.length*100):0}%</span>
+        </div>
+      </div>
+
+      <div className="flex gap-2 mt-4 overflow-x-auto no-sb -mx-1 px-1">
+        {chips.map(c=>(
+          <button key={c.v} type="button" onClick={()=>setFilter(c.v)}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-all active:scale-95 ${
+              filter===c.v ? 'bg-white/15 text-white ring-1 ring-white/25' : 'glass-soft text-white/50 hover:text-white/75'}`}>
+            {c.label} <span className={filter===c.v?'text-white/50':'text-white/30'}>{c.n}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Единый поток: задачи + таймер-плитка с тем же шагом space-y-3 */}
+      <div className="space-y-3 mt-3">
+        {dayTasks.length===0 ? (
+          <Empty title={day==='today'?'На сегодня всё чисто':'Завтра пока свободно'}
+            sub="Добавьте задачу — и она появится в этом списке." cta="Новая задача" onCta={onAdd}/>
+        ) : shown.length===0 ? (
+          <p className="text-center text-[13px] text-white/35 py-5">{filter==='done'?'Пока нет выполненных задач':'Все задачи выполнены — отличная работа!'}</p>
+        ) : shown.map((t,i)=>(
+          <TaskRow key={t.id} task={t} course={courseMap.get(t.courseId)} delay={Math.min(i*45,300)}
+            onToggle={()=>onToggle(t.id)} onEdit={()=>onEdit(t)} onDelete={()=>onDelete(t)}/>
+        ))}
+        <TimerCard {...timer}/>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ Экран «Курсы» ═══════════════ */
+function CoursesScreen({courses,tasks,query,setQuery,onAdd,onOpen,onDelete}){
+  const q = query.trim().toLowerCase();
+  const shown = courses.filter(c=>c.title.toLowerCase().includes(q));
+  return (
+    <div>
+      <PageHeader title="Курсы" sub={`База знаний · ${courses.length} ${plural(courses.length,['курс','курса','курсов'])}`}
+        onAdd={onAdd} addLabel="Новый курс"/>
+      <div className="relative mt-4">
+        <I n="search" s={17} c="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none"/>
+        <input value={query} onChange={e=>setQuery(e.target.value)} aria-label="Поиск курса"
+          placeholder="Поиск курса" className="field w-full h-11 pl-11 pr-10"/>
+        {query && <IconBtn n="x" label="Очистить" onClick={()=>setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 text-white/40 hover:bg-white/10"/>}
+      </div>
+      <div className="space-y-3 mt-4">
+        {courses.length===0 ? (
+          <Empty icon="book" title="Курсов пока нет" sub="Создайте первый предмет — материалы и прогресс будут жить здесь." cta="Создать курс" onCta={onAdd}/>
+        ) : shown.length===0 ? (
+          <p className="text-center text-[13px] text-white/35 py-6">Ничего не найдено по запросу «{query}»</p>
+        ) : shown.map((c,i)=>{
+          const items = tasks.filter(t=>t.courseId===c.id);
+          const done = items.filter(t=>t.isCompleted).length;
+          return (
+            <article key={c.id} role="button" tabIndex={0} onClick={()=>onOpen(c.id)}
+              onKeyDown={e=>{if(e.key==='Enter')onOpen(c.id);}}
+              className="glass rounded-3xl p-4 flex items-center gap-3 cursor-pointer transition-all duration-200 active:scale-[0.98] rise-in"
+              style={{animationDelay:`${Math.min(i*45,300)}ms`}}>
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{background:c.color, boxShadow:`0 0 12px ${c.color}66`}}/>
+              <div className="flex-1 min-w-0">
+                <p className="text-[15px] font-semibold truncate">{c.title}</p>
+                <p className="text-[12px] text-white/45 mt-0.5">Пройдено: {done} из {items.length}</p>
+                <Bar value={items.length?done/items.length:0} className="mt-2"/>
+              </div>
+              <IconBtn n="trash" label={`Удалить курс ${c.title}`} onClick={e=>{e.stopPropagation(); onDelete(c);}}
+                className="w-8 h-8 text-white/35 hover:text-[#ff8a80] hover:bg-white/10 shrink-0"/>
+              <I n="chevR" s={18} c="text-white/25 shrink-0"/>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ Экран курса (push-оверлей) ═══════════════ */
+function CourseDetail({course,tasks,onBack,onToggle,onDeleteItem,onAddItem,onDeleteCourse}){
+  const [title,setTitle] = useState('');
+  const [type,setType] = useState('lesson');
+  useEffect(()=>{ lockScroll(); const h=e=>{if(e.key==='Escape')onBack();}; window.addEventListener('keydown',h);
+    return ()=>{ unlockScroll(); window.removeEventListener('keydown',h); }; },[]);
+  const items = tasks.filter(t=>t.courseId===course.id);
+  const done = items.filter(t=>t.isCompleted).length;
+  const lessons = items.filter(t=>t.type==='lesson').sort((a,b)=>(a.isCompleted?1:0)-(b.isCompleted?1:0));
+  const todos = items.filter(t=>t.type==='todo').sort((a,b)=>(a.isCompleted?1:0)-(b.isCompleted?1:0));
+  const valid = title.trim().length>0;
+  const submit = e => { e.preventDefault(); if(!valid) return; onAddItem(course.id,title.trim(),type); setTitle(''); };
+  const Row = ({t}) => (
+    <div className="glass rounded-2xl p-3.5 flex items-center gap-3 rise-in">
+      <Check done={t.isCompleted} onToggle={()=>onToggle(t.id)} size={24}/>
+      {t.type==='lesson' && <I n="book" s={15} c="text-white/30 shrink-0"/>}
+      <p className={`flex-1 min-w-0 text-[14px] font-medium break-words line-clamp-2 transition-colors ${t.isCompleted?'line-through text-white/35':'text-white/85'}`}>{t.title}</p>
+      <IconBtn n="trash" label="Удалить пункт" onClick={()=>onDeleteItem(t)} className="w-8 h-8 text-white/35 hover:text-[#ff8a80] hover:bg-white/10 shrink-0"/>
+    </div>
+  );
+  return (
+    <div className="fixed inset-0 z-50 push-in">
+      <div className="bg-scene" style={{position:'absolute'}}/>
+      <div className="orb orb-b" style={{position:'absolute'}}/>
+      <div className="relative h-full overflow-y-auto">
+        <div className="mx-auto max-w-md px-4 pb-12">
+          <div className="sticky top-0 z-10 -mx-4 px-4 py-3 bg-[#101015]/70 backdrop-blur-2xl border-b border-white/[0.06] flex items-center justify-between"
+               style={{paddingTop:'calc(0.75rem + env(safe-area-inset-top))'}}>
+            <button type="button" onClick={onBack} className="btn-ghost h-9 pl-2 pr-3.5 rounded-full flex items-center gap-1 text-[13px] font-medium transition-all active:scale-95">
+              <I n="chevL" s={17}/>Курсы
+            </button>
+            <IconBtn n="trash" label="Удалить курс" onClick={()=>onDeleteCourse(course)} className="w-9 h-9 btn-ghost text-white/60 hover:text-[#ff8a80]"/>
+          </div>
+
+          <div className="flex items-center gap-3 mt-5">
+            <span className="w-3 h-3 rounded-full shrink-0" style={{background:course.color, boxShadow:`0 0 16px ${course.color}80`}}/>
+            <h1 className="text-[26px] font-bold tracking-tight truncate">{course.title}</h1>
+          </div>
+          <p className="text-[13px] text-white/40 mt-1 ml-6">{lessons.length} {plural(lessons.length,['материал','материала','материалов'])} · {todos.length} {plural(todos.length,['задача','задачи','задач'])}</p>
+
+          <div className="glass rounded-3xl p-4 mt-4">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="text-white/60">Пройдено: <span className="text-white font-semibold tabular-nums">{done} из {items.length}</span></span>
+              <span className="text-white/45 tabular-nums">{items.length?Math.round(done/items.length*100):0}%</span>
+            </div>
+            <Bar value={items.length?done/items.length:0} className="mt-2.5"/>
+          </div>
+
+          <form onSubmit={submit} className="glass rounded-3xl p-4 mt-3">
+            <input value={title} onChange={e=>setTitle(e.target.value)} maxLength={140}
+              placeholder={type==='lesson'?'Новый материал: тема или урок':'Новая задача по курсу'} aria-label="Название пункта"
+              className="field w-full px-4 py-3"/>
+            <div className="flex items-center justify-between gap-2 mt-3">
+              <Seg small items={[{v:'lesson',label:'Урок'},{v:'todo',label:'Задача'}]} value={type} onChange={setType}/>
+              <button type="submit" disabled={!valid} className="btn-primary h-10 px-5 rounded-full font-semibold text-[13px] flex items-center gap-1.5 transition-all active:scale-95">
+                <I n="plus" s={16} w={2.4}/>Добавить
+              </button>
+            </div>
+          </form>
+
+          {lessons.length>0 && <div className="mt-5">
+            <SectionTitle>Материалы · {lessons.length}</SectionTitle>
+            <div className="space-y-2">{lessons.map(t=><Row key={t.id} t={t}/>)}</div>
+          </div>}
+          {todos.length>0 && <div className="mt-5">
+            <SectionTitle>Задачи · {todos.length}</SectionTitle>
+            <div className="space-y-2">{todos.map(t=><Row key={t.id} t={t}/>)}</div>
+          </div>}
+          {items.length===0 && <div className="mt-5"><Empty icon="book" title="В курсе пока пусто" sub="Добавьте первый материал или задачу через форму выше."/></div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ Экран «Календарь» ═══════════════ */
+function CalendarScreen({month,setMonth,selDate,setSelDate,logs,byDay,greenSet,todayK,courseMap}){
+  const {y,m} = month;
+  const first = new Date(y,m,1);
+  const offset = (first.getDay()+6)%7;
+  const dim = new Date(y,m+1,0).getDate();
+  const cells = [...Array(offset).fill(null), ...Array.from({length:dim},(_,i)=>i+1)];
+  const now = new Date();
+  const isCurMonth = now.getFullYear()===y && now.getMonth()===m;
+  const monthLogs = Object.values(logs).filter(l=>l.date.startsWith(`${y}-${p2(m+1)}`));
+  const activeDays = monthLogs.filter(l=>l.completedCount>0||l.focusMinutes>0).length;
+  const focusSum = monthLogs.reduce((s,l)=>s+l.focusMinutes,0);
+  const shift = n => { const d=new Date(y,m+n,1); setMonth({y:d.getFullYear(),m:d.getMonth()}); };
+  const jumpToday = () => { setMonth({y:now.getFullYear(),m:now.getMonth()}); setSelDate(todayK); };
+
+  const sel = keyToDate(selDate);
+  const log = logs[selDate];
+  const doneList = byDay.done[selDate]||[];
+  const missedList = byDay.missed[selDate]||[];
+  const plannedList = selDate>=todayK ? (byDay.planned[selDate]||[]).filter(t=>!t.isCompleted) : [];
+
+  const MiniRow = ({t,kind}) => (
+    <div className="glass-soft rounded-xl px-3 py-2.5 flex items-center gap-2.5">
+      {kind==='done' && <span className="w-5 h-5 rounded-full bg-white/15 grid place-items-center shrink-0"><I n="check" s={11} w={3} c="text-white"/></span>}
+      {kind==='missed' && <span className="w-1.5 h-1.5 rounded-full bg-[#FF453A]/80 shrink-0 ml-1.5 mr-1"/>}
+      {kind==='plan' && <span className="w-4 h-4 rounded-full border-[1.5px] border-white/25 shrink-0 ml-0.5"/>}
+      <p className={`flex-1 min-w-0 text-[13px] truncate ${kind==='missed'?'text-white/45':'text-white/80'}`}>{t.title}</p>
+      {kind==='missed'
+        ? <span className="shrink-0 rounded-full bg-[#FF453A]/10 border border-[#FF453A]/20 px-2 py-0.5 text-[10px] text-[#ff8a80]">Пропущено</span>
+        : <CourseTag course={courseMap.get(t.courseId)}/>}
+    </div>
+  );
+
+  return (
+    <div>
+      <header className="flex items-center justify-between pt-1 gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">Календарь</h1>
+        <div className="glass-soft rounded-full flex items-center gap-0.5 px-1.5 py-1">
+          <IconBtn n="chevL" label="Предыдущий месяц" onClick={()=>shift(-1)} className="w-8 h-8 text-white/60 hover:bg-white/10"/>
+          <span className="text-[13px] font-semibold min-w-[108px] text-center tabular-nums">{MONTHS[m]} {y}</span>
+          <IconBtn n="chevR" label="Следующий месяц" onClick={()=>shift(1)} className="w-8 h-8 text-white/60 hover:bg-white/10"/>
+        </div>
+      </header>
+
+      <div className="flex items-center justify-between mt-3 px-1">
+        <p className="text-[12px] text-white/40">Активных дней: <span className="text-white/70 tabular-nums">{activeDays}</span> · фокус: <span className="text-white/70 tabular-nums">{focusSum}</span> мин</p>
+        {!isCurMonth && <button type="button" onClick={jumpToday} className="btn-ghost rounded-full px-3 py-1 text-[12px] transition-all active:scale-95">Сегодня</button>}
+      </div>
+
+      <div className="glass rounded-3xl p-3 mt-3">
+        <div className="grid grid-cols-7 mb-1">
+          {WD.map(w=><span key={w} className="text-center text-[11px] font-medium text-white/30 py-1">{w}</span>)}
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {cells.map((d,i)=>{
+            if(d===null) return <div key={'b'+i}/>;
+            const key = `${y}-${p2(m+1)}-${p2(d)}`;
+            const isToday = key===todayK, isSel = key===selDate, future = key>todayK;
+            const green = greenSet.has(key);
+            const missed = !future && !green && (byDay.missed[key]||[]).length>0;
+            return (
+              <button key={key} type="button" onClick={()=>setSelDate(key)} aria-label={`${d} ${MONTHS_GEN[m]}`}
+                className={`relative h-12 rounded-2xl flex flex-col items-center justify-center gap-[3px] transition-all duration-200 active:scale-90 ${
+                  isSel?'bg-white/15 ring-1 ring-white/25': isToday?'bg-white/[0.06]':'hover:bg-white/[0.05]'}`}>
+                <span className={`text-[14px] tabular-nums leading-none ${
+                  isToday ? 'w-6 h-6 grid place-items-center rounded-full bg-white text-black font-semibold'
+                          : future ? 'text-white/25' : 'text-white/80'}`}>{d}</span>
+                <span className={`w-[5px] h-[5px] rounded-full ${
+                  green ? 'bg-[#30D158] shadow-[0_0_6px_rgba(48,209,88,0.8)]'
+                        : missed ? 'bg-[#FF453A]/80' : 'bg-transparent'}`}/>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex gap-4 mt-3 px-2">
+        <span className="flex items-center gap-1.5 text-[11px] text-white/40"><span className="w-[5px] h-[5px] rounded-full bg-[#30D158]"/>Продуктивный день</span>
+        <span className="flex items-center gap-1.5 text-[11px] text-white/40"><span className="w-[5px] h-[5px] rounded-full bg-[#FF453A]/80"/>Пропущенный</span>
+      </div>
+
+      <div key={selDate} className="glass rounded-3xl p-4 mt-3 rise-in">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[15px] font-semibold">{sel.getDate()} {MONTHS_GEN[sel.getMonth()]}</h2>
+          <span className="text-[12px] text-white/35">{WD_FULL[sel.getDay()]}</span>
+        </div>
+        {log && (log.completedCount>0||log.focusMinutes>0) && (
+          <div className="flex gap-2 mt-2.5 flex-wrap">
+            <span className="glass-soft rounded-full px-2.5 py-1 text-[11px] text-white/60 flex items-center gap-1.5"><I n="check" s={12} w={2.6}/>Выполнено: {log.completedCount}</span>
+            <span className="glass-soft rounded-full px-2.5 py-1 text-[11px] text-white/60 flex items-center gap-1.5"><I n="clock" s={12}/>Фокус: {log.focusMinutes} мин</span>
+          </div>
+        )}
+        {doneList.length>0 && <div className="mt-3"><SectionTitle className="!mb-1.5 !px-0">Выполнено</SectionTitle><div className="space-y-1.5">{doneList.map(t=><MiniRow key={t.id} t={t} kind="done"/>)}</div></div>}
+        {missedList.length>0 && <div className="mt-3"><SectionTitle className="!mb-1.5 !px-0">Пропущено</SectionTitle><div className="space-y-1.5">{missedList.map(t=><MiniRow key={t.id} t={t} kind="missed"/>)}</div></div>}
+        {plannedList.length>0 && <div className="mt-3"><SectionTitle className="!mb-1.5 !px-0">В планах</SectionTitle><div className="space-y-1.5">{plannedList.map(t=><MiniRow key={t.id} t={t} kind="plan"/>)}</div></div>}
+        {doneList.length===0 && missedList.length===0 && plannedList.length===0 && (
+          <p className="text-center text-[13px] text-white/35 py-5">{selDate>todayK?'День ещё не наступил':'Нет активности в этот день'}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ Экран «Настройки» ═══════════════ */
+function SettingsScreen({settings,onSettings,stats,storageOk,onExport,onImport,onReset}){
+  const Row = ({title,sub,children}) => (
+    <div className="flex items-center justify-between gap-3 py-3.5 border-b border-white/[0.06] last:border-0">
+      <div className="min-w-0"><p className="text-[14px] text-white/85">{title}</p>{sub&&<p className="text-[12px] text-white/35 mt-0.5">{sub}</p>}</div>
+      {children}
+    </div>
+  );
+  return (
+    <div>
+      <PageHeader title="Настройки" sub="Бэкап, таймер и данные"/>
+      {!storageOk && (
+        <div className="rounded-3xl p-4 mt-4 flex gap-3 items-start bg-[#FFD60A]/[0.08] border border-[#FFD60A]/20">
+          <I n="alert" s={20} c="text-[#FFD60A]/90 shrink-0 mt-0.5"/>
+          <p className="text-[13px] text-[#FFD60A]/90 leading-relaxed">Хранилище браузера недоступно. Данные живут только до перезагрузки страницы — сделайте экспорт бэкапа.</p>
+        </div>
+      )}
+      <SectionTitle className="mt-5">Таймер</SectionTitle>
+      <div className="glass rounded-3xl px-4">
+        <Row title="Работа" sub="Длительность фокус-сессии">
+          <Stepper value={settings.workMin} min={5} max={90} step={5} onChange={v=>onSettings({...settings,workMin:v})}/>
+        </Row>
+        <Row title="Отдых" sub="Перерыв между сессиями">
+          <Stepper value={settings.breakMin} min={1} max={30} step={1} onChange={v=>onSettings({...settings,breakMin:v})}/>
+        </Row>
+        <Row title="Звук" sub="Мягкий сигнал по окончании сессии">
+          <Switch on={settings.sound} onChange={v=>onSettings({...settings,sound:v})} label="Звук таймера"/>
+        </Row>
+      </div>
+
+      <SectionTitle className="mt-6">Данные</SectionTitle>
+      <div className="glass rounded-3xl p-4">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {[{n:stats.courses,l:'курсов'},{n:stats.tasks,l:'задач'},{n:stats.focus,l:'мин фокуса'}].map(s=>(
+            <div key={s.l}><p className="text-xl font-semibold tabular-nums">{s.n}</p><p className="text-[11px] text-white/40 mt-0.5">{s.l}</p></div>
+          ))}
+        </div>
+        <div className="space-y-2.5 mt-4 pt-4 border-t border-white/[0.07]">
+          <button type="button" onClick={onExport} className="btn-primary w-full h-12 rounded-2xl flex items-center justify-center gap-2 font-semibold text-[15px] transition-all active:scale-[0.98]">
+            <I n="download" s={19} w={2}/>Экспортировать бэкап (JSON)
+          </button>
+          <button type="button" onClick={onImport} className="btn-ghost w-full h-12 rounded-2xl flex items-center justify-center gap-2 font-medium text-[15px] transition-all active:scale-[0.98]">
+            <I n="upload" s={19}/>Импортировать бэкап (JSON)
+          </button>
+          <button type="button" onClick={onReset} className="btn-danger w-full h-12 rounded-2xl flex items-center justify-center gap-2 font-medium text-[15px] transition-all active:scale-[0.98]">
+            <I n="trash" s={18}/>Стереть все данные
+          </button>
+        </div>
+      </div>
+
+      <SectionTitle className="mt-6">О приложении</SectionTitle>
+      <div className="glass rounded-3xl p-4">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-[14px] glass-soft grid place-items-center shrink-0"><I n="check" s={22} w={2.4}/></div>
+          <div><p className="font-semibold text-[15px]">Учебный To-Do трекер</p><p className="text-[12px] text-white/40 mt-0.5">MVP v1.0 · офлайн · данные на устройстве</p></div>
+        </div>
+        <p className="text-[12px] text-white/35 leading-relaxed mt-3">Совет: добавьте трекер на главный экран — Safari → «Поделиться» → «На экран „Домой“». Так он откроется как обычное приложение, без адресной строки.</p>
+      </div>
+      <p className="text-center text-[11px] text-white/25 mt-6">React · Dexie.js · Liquid Glass UI</p>
+    </div>
+  );
+}
+
+/* ═══════════════ Bottom Floating Tab Bar ═══════════════ */
+const NAV = [
+  {v:'today', icon:'today', label:'Сегодня'},
+  {v:'courses', icon:'book', label:'Курсы'},
+  {v:'calendar', icon:'cal', label:'Календарь'},
+  {v:'settings', icon:'gear', label:'Настройки'},
+];
+const Nav = ({tab,setTab}) => (
+  <nav className="fixed z-40 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[416px]"
+       style={{bottom:'calc(1rem + env(safe-area-inset-bottom))'}} aria-label="Основная навигация">
+    <div className="glass-strong rounded-full p-1.5 flex gap-1">
+      {NAV.map(n=>{
+        const on = tab===n.v;
+        return (
+          <button key={n.v} type="button" onClick={()=>setTab(n.v)} aria-current={on?'page':undefined}
+            className={`flex-1 h-[54px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-all duration-250 active:scale-95 ${
+              on ? 'bg-white/15 text-white' : 'text-white/40 hover:text-white/70'}`}>
+            <I n={n.icon} s={21} w={on?2:1.7}/>
+            <span className="text-[10px] font-medium leading-none">{n.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  </nav>
+);
+
+/* ═══════════════ Bottom Sheet ═══════════════ */
+function Sheet({onClose,children}){
+  useEffect(()=>{ lockScroll(); const h=e=>{if(e.key==='Escape')onClose();}; window.addEventListener('keydown',h);
+    return ()=>{ unlockScroll(); window.removeEventListener('keydown',h); }; },[]);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-black/55 backdrop-blur-[6px] fade-in" onClick={onClose}/>
+      <div className="relative w-full max-w-md sheet-up glass-strong rounded-t-[28px] px-5 pt-3 max-h-[88dvh] overflow-y-auto"
+           style={{paddingBottom:'calc(1.25rem + env(safe-area-inset-bottom))'}}>
+        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-4"/>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ Формы ═══════════════ */
+function TaskForm({initial,presetDay,courses,todayK,tomorrowK,onSubmit,onClose}){
+  const [title,setTitle] = useState(initial?initial.title:'');
+  const [courseId,setCourseId] = useState(initial?initial.courseId:null);
+  const [day,setDay] = useState(initial ? (initial.date===tomorrowK?'tomorrow':'today') : (presetDay||'today'));
+  const valid = title.trim().length>0;
+  const submit = e => { e.preventDefault(); if(!valid) return; onSubmit({title:title.trim(),courseId:courseId||null,date:day==='today'?todayK:tomorrowK}); };
+  const Chip = ({active,onClick,color,children}) => (
+    <button type="button" onClick={onClick}
+      className={`shrink-0 rounded-full px-3 py-2 text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 ${
+        active?'bg-white/15 text-white ring-1 ring-white/30':'bg-white/[0.05] text-white/55 border border-white/10 hover:text-white/80'}`}>
+      {color && <span className="w-1.5 h-1.5 rounded-full" style={{background:color,boxShadow:`0 0 8px ${color}55`}}/>}
+      {children}
+    </button>
+  );
+  const L = ({children,className=''}) => <p className={`text-[11px] uppercase tracking-[0.14em] text-white/35 font-semibold ${className}`}>{children}</p>;
+  return (
+    <form onSubmit={submit}>
+      <h2 className="text-xl font-bold tracking-tight mb-4">{initial?'Редактировать задачу':'Новая задача'}</h2>
+      <L>Название</L>
+      <input autoFocus value={title} onChange={e=>setTitle(e.target.value)} maxLength={140} aria-label="Название задачи"
+        placeholder="Например: свёрстать макет карточки" className="field w-full px-4 py-3 mt-1.5"/>
+      <L className="mt-4">Курс</L>
+      <div className="flex gap-2 overflow-x-auto no-sb mt-1.5 pb-1 -mx-1 px-1">
+        <Chip active={courseId===null} onClick={()=>setCourseId(null)} color={null}>Без курса</Chip>
+        {courses.map(c=><Chip key={c.id} active={courseId===c.id} onClick={()=>setCourseId(c.id)} color={c.color}>{c.title}</Chip>)}
+      </div>
+      <L className="mt-3">Дата</L>
+      <Seg className="mt-1.5" items={[{v:'today',label:'Сегодня'},{v:'tomorrow',label:'Завтра'}]} value={day} onChange={setDay}/>
+      <button type="submit" disabled={!valid} className="btn-primary w-full h-12 rounded-2xl font-semibold text-[15px] mt-5 transition-all active:scale-[0.98]">
+        {initial?'Сохранить':'Добавить задачу'}
+      </button>
+      <button type="button" onClick={onClose} className="btn-ghost w-full h-11 rounded-2xl text-[14px] mt-2 transition-all active:scale-[0.98]">Отмена</button>
+    </form>
+  );
+}
+
+function CourseForm({defaultColor,onSubmit,onClose}){
+  const [title,setTitle] = useState('');
+  const [color,setColor] = useState(defaultColor);
+  const valid = title.trim().length>0;
+  const submit = e => { e.preventDefault(); if(!valid) return; onSubmit({title:title.trim(),color}); };
+  return (
+    <form onSubmit={submit}>
+      <h2 className="text-xl font-bold tracking-tight mb-4">Новый курс</h2>
+      <p className="text-[11px] uppercase tracking-[0.14em] text-white/35 font-semibold">Название</p>
+      <input autoFocus value={title} onChange={e=>setTitle(e.target.value)} maxLength={60} aria-label="Название курса"
+        placeholder="Например: Веб-разработка" className="field w-full px-4 py-3 mt-1.5"/>
+      <p className="text-[11px] uppercase tracking-[0.14em] text-white/35 font-semibold mt-4">Цвет метки</p>
+      <div className="flex gap-2.5 flex-wrap mt-2.5">
+        {IOS_COLORS.map(c=>(
+          <button key={c.v} type="button" aria-label={c.name} title={c.name} onClick={()=>setColor(c.v)}
+            className={`w-9 h-9 rounded-full transition-all active:scale-90 ${color===c.v?'ring-2 ring-white ring-offset-2 ring-offset-[#1a1a20] scale-110':'opacity-80 hover:opacity-100'}`}
+            style={{background:c.v, boxShadow:`0 0 14px ${c.v}44`}}/>
+        ))}
+      </div>
+      <button type="submit" disabled={!valid} className="btn-primary w-full h-12 rounded-2xl font-semibold text-[15px] mt-6 transition-all active:scale-[0.98]">Создать курс</button>
+      <button type="button" onClick={onClose} className="btn-ghost w-full h-11 rounded-2xl text-[14px] mt-2 transition-all active:scale-[0.98]">Отмена</button>
+    </form>
+  );
+}
+
+const ConfirmView = ({icon='trash',title,message,label,onConfirm,onClose}) => (
+  <div className="text-center">
+    <div className="w-12 h-12 rounded-full btn-danger grid place-items-center mx-auto"><I n={icon} s={22}/></div>
+    <h2 className="text-lg font-bold mt-3">{title}</h2>
+    <p className="text-[13px] text-white/50 mt-1.5 leading-relaxed">{message}</p>
+    <button type="button" onClick={onConfirm} className="btn-danger-solid w-full h-12 rounded-2xl font-semibold text-[15px] mt-5 transition-all active:scale-[0.98]">{label}</button>
+    <button type="button" onClick={onClose} className="btn-ghost w-full h-11 rounded-2xl text-[14px] mt-2 transition-all active:scale-[0.98]">Отмена</button>
+  </div>
+);
+
+const ImportView = ({counts,onPick,onClose}) => (
+  <div>
+    <h2 className="text-xl font-bold tracking-tight">Импорт бэкапа</h2>
+    <p className="text-[13px] text-white/45 mt-1">В файле: {counts.c} {plural(counts.c,['курс','курса','курсов'])} · {counts.t} {plural(counts.t,['задача','задачи','задач'])}</p>
+    <div className="space-y-2.5 mt-4">
+      <button type="button" onClick={()=>onPick('merge')} className="glass-soft w-full rounded-2xl p-4 flex items-center gap-3 text-left transition-all active:scale-[0.98] hover:bg-white/[0.1]">
+        <span className="w-10 h-10 rounded-full bg-white/10 grid place-items-center shrink-0"><I n="layers" s={19}/></span>
+        <span><span className="block font-semibold text-[14px]">Объединить</span><span className="block text-[12px] text-white/40 mt-0.5">Добавить к текущим данным, совпадения обновятся</span></span>
+      </button>
+      <button type="button" onClick={()=>onPick('replace')} className="glass-soft w-full rounded-2xl p-4 flex items-center gap-3 text-left transition-all active:scale-[0.98] hover:bg-white/[0.1]">
+        <span className="w-10 h-10 rounded-full bg-[#FF453A]/15 text-[#ff8a80] grid place-items-center shrink-0"><I n="swap" s={19}/></span>
+        <span><span className="block font-semibold text-[14px]">Перезаписать</span><span className="block text-[12px] text-white/40 mt-0.5">Полностью заменить текущие данные файлом</span></span>
+      </button>
+    </div>
+    <button type="button" onClick={onClose} className="btn-ghost w-full h-11 rounded-2xl text-[14px] mt-3 transition-all active:scale-[0.98]">Отмена</button>
+  </div>
+);
+
+/* ═══════════════ Приложение ═══════════════ */
+function App(){
+  const [ready,setReady] = useState(false);
+  const [storageOk,setStorageOk] = useState(true);
+  const [courses,setCourses] = useState([]);
+  const [tasks,setTasks] = useState([]);
+  const [logs,setLogs] = useState({});
+  const [settings,setSettings] = useState(loadSettings);
+  const [tab,setTab] = useState(()=>{ const t=localStorage.getItem('st_tab'); return ['today','courses','calendar','settings'].includes(t)?t:'today'; });
+  const [todayK,setTodayK] = useState(()=>fmtKey(new Date()));
+  const tomorrowK = useMemo(()=>fmtKey(addDays(keyToDate(todayK),1)),[todayK]);
+  const [day,setDay] = useState('today');
+  const [filter,setFilter] = useState('all');
+  const [query,setQuery] = useState('');
+  const [openCourseId,setOpenCourseId] = useState(null);
+  const [month,setMonth] = useState(()=>{ const n=new Date(); return {y:n.getFullYear(),m:n.getMonth()}; });
+  const [selDate,setSelDate] = useState(()=>fmtKey(new Date()));
+  const [sheet,setSheet] = useState(null);
+  const [toast,setToast] = useState(null);
+  const fileRef = useRef(null);
+
+  /* ── Таймер (живёт в App — не сбрасывается при смене вкладок) ── */
+  const [tMode,setTMode] = useState('work');
+  const [tRun,setTRun] = useState(false);
+  const [tLeft,setTLeft] = useState(()=>loadSettings().workMin*60);
+  const endsRef = useRef(null);
+  const doneRef = useRef(false);
+  const completeRef = useRef(()=>{});
+  const tTotal = (tMode==='work'?settings.workMin:settings.breakMin)*60;
+
+  const showToast = (msg,action=null,dur=4000) => setToast({id:Date.now()+Math.random(),msg,action,dur});
+  const bumpLog = (date,dC,dF) => {
+    const cur = logs[date] || {date,completedCount:0,focusMinutes:0};
+    const next = {...cur, completedCount:Math.max(0,cur.completedCount+dC), focusMinutes:Math.max(0,cur.focusMinutes+dF)};
+    setLogs({...logs,[date]:next}); sPut('activityLogs',next);
+  };
+
+  /* ── Инициализация БД + сид ── */
+  useEffect(()=>{
+    let dead=false;
+    (async()=>{
+      let data={c:[],t:[],l:[]}, ok=true;
+      try{ data=await loadAll(); STORAGE_OK=true; }catch(e){ ok=false; STORAGE_OK=false; }
+      if(dead) return;
+      const empty = data.c.length===0 && data.t.length===0;
+      if((ok && empty && !localStorage.getItem('st_seeded')) || !ok){
+        const s=buildSeed(); data={c:s.courses,t:s.tasks,l:s.logs};
+        if(ok){ sBulk('courses',data.c); sBulk('tasks',data.t); sBulk('activityLogs',data.l); localStorage.setItem('st_seeded','1'); }
+      }
+      setCourses(data.c); setTasks(data.t);
+      setLogs(Object.fromEntries(data.l.map(x=>[x.date,x])));
+      setStorageOk(ok); setReady(true);
+      if(!ok) showToast('Хранилище недоступно — данные только до перезагрузки',null,6000);
+    })();
+    return ()=>{dead=true;};
+  },[]);
+
+  /* ── Персист настроек / вкладки, смена суток, заголовок ── */
+  useEffect(()=>{ try{localStorage.setItem('st_settings',JSON.stringify(settings));}catch(e){} },[settings]);
+  useEffect(()=>{ try{localStorage.setItem('st_tab',tab);}catch(e){} },[tab]);
+  useEffect(()=>{ const iv=setInterval(()=>{ const k=fmtKey(new Date()); setTodayK(p=>p===k?p:k); },30000); return ()=>clearInterval(iv); },[]);
+  useEffect(()=>{ document.title = tRun ? `${fmtClock(tLeft)} · ${tMode==='work'?'Фокус':'Отдых'} — To-Do` : 'Учебный To-Do трекер'; },[tLeft,tRun,tMode]);
+  useEffect(()=>{ if(!toast) return; const t=setTimeout(()=>setToast(null),toast.dur); return ()=>clearTimeout(t); },[toast]);
+
+  /* ── Логика таймера ── */
+  completeRef.current = () => {
+    setTRun(false);
+    if(tMode==='work'){
+      bumpLog(todayK,0,settings.workMin);
+      if(settings.sound) chime(false);
+      showToast(`Фокус-сессия завершена · +${settings.workMin} мин`);
+      setTMode('break'); setTLeft(settings.breakMin*60);
+    }else{
+      if(settings.sound) chime(true);
+      showToast('Перерыв окончен — время за работу');
+      setTMode('work'); setTLeft(settings.workMin*60);
+    }
+  };
+  useEffect(()=>{
+    if(!tRun) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endsRef.current-Date.now())/1000));
+      setTLeft(left);
+      if(left<=0 && !doneRef.current){ doneRef.current=true; clearInterval(iv); completeRef.current(); }
+    };
+    const iv = setInterval(tick,250); tick();
+    document.addEventListener('visibilitychange',tick);
+    return ()=>{ clearInterval(iv); document.removeEventListener('visibilitychange',tick); };
+  },[tRun]);
+  useEffect(()=>{ if(!tRun){ doneRef.current=false; setTLeft(tTotal); } },[settings.workMin,settings.breakMin]);
+
+  const timerStartPause = () => {
+    if(tRun){ setTRun(false); setTLeft(Math.max(0,Math.ceil((endsRef.current-Date.now())/1000))); }
+    else{ ensureAudio(); doneRef.current=false; const base=tLeft>0?tLeft:tTotal; setTLeft(base); endsRef.current=Date.now()+base*1000; setTRun(true); }
+  };
+  const timerReset = () => { setTRun(false); doneRef.current=false; setTLeft(tTotal); };
+  const timerMode = m => { if(m===tMode) return; setTRun(false); doneRef.current=false; setTMode(m); setTLeft((m==='work'?settings.workMin:settings.breakMin)*60); };
+
+  /* ── Производные данные ── */
+  const courseMap = useMemo(()=>new Map(courses.map(c=>[c.id,c])),[courses]);
+  const byDay = useMemo(()=>{
+    const done={}, planned={}, missed={};
+    tasks.forEach(t=>{
+      if(t.completedAt){ const k=fmtKey(new Date(t.completedAt)); (done[k]=done[k]||[]).push(t); }
+      if(t.type==='todo'){ (planned[t.date]=planned[t.date]||[]).push(t); if(!t.isCompleted && t.date<todayK) (missed[t.date]=missed[t.date]||[]).push(t); }
+    });
+    return {done,planned,missed};
+  },[tasks,todayK]);
+  const greenSet = useMemo(()=>{
+    const s=new Set();
+    Object.values(logs).forEach(l=>{ if(l.completedCount>0||l.focusMinutes>0) s.add(l.date); });
+    Object.keys(byDay.done).forEach(k=>s.add(k));
+    return s;
+  },[logs,byDay]);
+  const streak = useMemo(()=>{
+    let n=0, d=new Date();
+    if(!greenSet.has(fmtKey(d))) d=addDays(d,-1);
+    while(greenSet.has(fmtKey(d)) && n<400){ n++; d=addDays(d,-1); }
+    return n;
+  },[greenSet,todayK]);
+  const openCourse = openCourseId ? courses.find(c=>c.id===openCourseId) : null;
+  const closeSheet = () => setSheet(null);
+
+  /* ── Мутации: задачи ── */
+  const addTask = data => { const t={id:uid(),...data,isCompleted:false,completedAt:null,type:'todo',contentMarkdown:null}; setTasks(p=>[...p,t]); sPut('tasks',t); };
+  const toggleTask = id => {
+    const t=tasks.find(x=>x.id===id); if(!t) return;
+    const now=Date.now();
+    let nt;
+    if(!t.isCompleted){ nt={...t,isCompleted:true,completedAt:now}; bumpLog(todayK,1,0); }
+    else{ const k=t.completedAt?fmtKey(new Date(t.completedAt)):todayK; nt={...t,isCompleted:false,completedAt:null}; bumpLog(k,-1,0); }
+    setTasks(p=>p.map(x=>x.id===id?nt:x)); sPut('tasks',nt);
+  };
+  const deleteTask = t => {
+    setTasks(p=>p.filter(x=>x.id!==t.id)); sDel('tasks',t.id);
+    showToast('Задача удалена',{label:'Отменить',fn:()=>{ setTasks(p=>[...p,t]); sPut('tasks',t); showToast('Задача восстановлена'); }},6000);
+  };
+  const submitTask = data => {
+    if(sheet && sheet.initial){ const nt={...sheet.initial,...data}; setTasks(p=>p.map(x=>x.id===nt.id?nt:x)); sPut('tasks',nt); showToast('Задача обновлена'); }
+    else{ addTask(data); showToast('Задача добавлена'); }
+    closeSheet();
+  };
+  const addItem = (courseId,title,type) => {
+    const t={id:uid(),courseId,title,date:todayK,type,isCompleted:false,completedAt:null,contentMarkdown:null};
+    setTasks(p=>[...p,t]); sPut('tasks',t);
+    showToast(type==='lesson'?'Материал добавлен':'Задача добавлена');
+  };
+
+  /* ── Мутации: курсы ── */
+  const addCourse = ({title,color}) => { const c={id:uid(),title,color,createdAt:Date.now()}; setCourses(p=>[...p,c]); sPut('courses',c); closeSheet(); showToast('Курс создан'); };
+  const requestDeleteCourse = c => {
+    const n = tasks.filter(t=>t.courseId===c.id).length;
+    setSheet({type:'confirm', icon:'trash', title:`Удалить курс «${c.title}»?`,
+      message:`Вместе с курсом будут удалены его пункты: ${n} ${plural(n,['пункт','пункта','пунктов'])}. Сразу после удаления действие можно отменить.`,
+      label:'Удалить курс', onConfirm:()=>deleteCourse(c)});
+  };
+  const deleteCourse = c => {
+    const items = tasks.filter(t=>t.courseId===c.id);
+    setCourses(p=>p.filter(x=>x.id!==c.id)); setTasks(p=>p.filter(t=>t.courseId!==c.id));
+    sDel('courses',c.id); items.forEach(t=>sDel('tasks',t.id));
+    if(openCourseId===c.id) setOpenCourseId(null);
+    closeSheet();
+    showToast(`Курс «${c.title}» удалён`,{label:'Отменить',fn:()=>{
+      setCourses(p=>[...p,c]); setTasks(p=>[...p,...items]); sPut('courses',c); sBulk('tasks',items); showToast('Курс восстановлен');
+    }},6000);
+  };
+
+  /* ── Бэкапы ── */
+  const doExport = () => {
+    const payload={app:'study-todo-tracker',version:1,exportedAt:new Date().toISOString(),settings,courses,tasks,activityLogs:Object.values(logs)};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download=`todo-tracker-backup-${todayK}.json`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    showToast('Бэкап сохранён в загрузки');
+  };
+  const sanitize = p => {
+    const hex=/^#[0-9a-fA-F]{6}$/, dateRe=/^\d{4}-\d{2}-\d{2}$/;
+    const cs=(Array.isArray(p.courses)?p.courses:[]).filter(c=>c&&c.id&&c.title)
+      .map(c=>({id:String(c.id),title:String(c.title).slice(0,60),color:hex.test(c.color)?c.color:'#0A84FF',createdAt:+c.createdAt||Date.now()}));
+    const ts=(Array.isArray(p.tasks)?p.tasks:[]).filter(t=>t&&t.id&&t.title)
+      .map(t=>({id:String(t.id),courseId:t.courseId?String(t.courseId):null,title:String(t.title).slice(0,140),
+        date:dateRe.test(t.date)?t.date:todayK,isCompleted:!!t.isCompleted,completedAt:+t.completedAt||null,
+        type:t.type==='lesson'?'lesson':'todo',contentMarkdown:t.contentMarkdown??null}));
+    const ls=(Array.isArray(p.activityLogs)?p.activityLogs:[]).filter(l=>l&&dateRe.test(l.date))
+      .map(l=>({date:l.date,completedCount:Math.max(0,Math.round(+l.completedCount)||0),focusMinutes:Math.max(0,Math.round(+l.focusMinutes)||0)}));
+    return {courses:cs,tasks:ts,logs:ls,settings:p.settings?clampSettings(p.settings):null};
+  };
+  const onImportFile = async e => {
+    const file=e.target.files && e.target.files[0]; e.target.value='';
+    if(!file) return;
+    try{
+      const raw=JSON.parse(await file.text());
+      if(!raw || (!Array.isArray(raw.courses) && !Array.isArray(raw.tasks))) throw new Error('bad');
+      const p=sanitize(raw);
+      if(p.courses.length===0 && p.tasks.length===0){ showToast('В файле нет данных для импорта'); return; }
+      setSheet({type:'import',payload:p});
+    }catch(err){ showToast('Не удалось прочитать файл бэкапа'); }
+  };
+  const applyImport = mode => {
+    const p=sheet.payload;
+    let nc,nt,nl;
+    if(mode==='replace'){
+      nc=p.courses; nt=p.tasks; nl=p.logs;
+      sClearAll(); sBulk('courses',nc); sBulk('tasks',nt); sBulk('activityLogs',nl);
+    }else{
+      const cm=new Map(courses.map(c=>[c.id,c])); p.courses.forEach(c=>cm.set(c.id,c)); nc=[...cm.values()];
+      const tm=new Map(tasks.map(t=>[t.id,t])); p.tasks.forEach(t=>tm.set(t.id,t)); nt=[...tm.values()];
+      const lm={...logs}; p.logs.forEach(l=>{ const cur=lm[l.date]; lm[l.date]=cur?{date:l.date,completedCount:Math.max(cur.completedCount,l.completedCount),focusMinutes:Math.max(cur.focusMinutes,l.focusMinutes)}:l; });
+      nl=Object.values(lm);
+      sBulk('courses',nc); sBulk('tasks',nt); sBulk('activityLogs',nl);
+    }
+    setCourses(nc); setTasks(nt); setLogs(Object.fromEntries(nl.map(l=>[l.date,l])));
+    if(p.settings) setSettings(p.settings);
+    try{localStorage.setItem('st_seeded','1');}catch(e){}
+    closeSheet();
+    showToast(`Бэкап ${mode==='replace'?'восстановлен':'объединён'}: ${nc.length} ${plural(nc.length,['курс','курса','курсов'])}, ${nt.length} ${plural(nt.length,['задача','задачи','задач'])}`);
+  };
+  const requestReset = () => setSheet({type:'confirm',icon:'alert',title:'Стереть все данные?',
+    message:'Все курсы, задачи и история календаря будут удалены с этого устройства. Рекомендуем сначала сделать бэкап. Сразу после очистки действие можно отменить.',
+    label:'Стереть всё', onConfirm:()=>{
+      const snap={c:courses,t:tasks,l:logs};
+      sClearAll(); setCourses([]); setTasks([]); setLogs({});
+      try{localStorage.setItem('st_seeded','1');}catch(e){}
+      closeSheet();
+      showToast('Все данные стёрты',{label:'Отменить',fn:()=>{
+        setCourses(snap.c); setTasks(snap.t); setLogs(snap.l);
+        sBulk('courses',snap.c); sBulk('tasks',snap.t); sBulk('activityLogs',Object.values(snap.l));
+        showToast('Данные восстановлены');
+      }},6000);
+    }});
+
+  const timerProps = {
+    mode:tMode, running:tRun, left:tLeft, total:tTotal,
+    onStartPause:timerStartPause, onReset:timerReset, onMode:timerMode,
+    focusToday:(logs[todayK]&&logs[todayK].focusMinutes)||0,
+    sound:settings.sound, onSound:v=>setSettings({...settings,sound:v}),
+  };
+
+  return (
+    <React.Fragment>
+      <div className="relative z-10 mx-auto max-w-md px-4 pb-28 min-h-screen"
+           style={{paddingTop:'calc(1.5rem + env(safe-area-inset-top))'}}>
+        {!ready ? (
+          <div className="boot"><div className="boot-inner">
+            <div className="w-14 h-14 mx-auto mb-3 rounded-2xl glass grid place-items-center"><I n="check" s={24} w={2.4}/></div>
+            <p className="text-[13px] text-white/45">Загружаем ваши данные…</p>
+          </div></div>
+        ) : (
+          <main key={tab} className="screen-in">
+            {tab==='today' && <TodayScreen day={day} setDay={setDay} todayK={todayK} tomorrowK={tomorrowK}
+              tasks={tasks} courseMap={courseMap} filter={filter} setFilter={setFilter} streak={streak}
+              onAdd={()=>setSheet({type:'task',initial:null,presetDay:day})}
+              onEdit={t=>setSheet({type:'task',initial:t})}
+              onDelete={deleteTask} onToggle={toggleTask} timer={timerProps}/>}
+            {tab==='courses' && <CoursesScreen courses={courses} tasks={tasks} query={query} setQuery={setQuery}
+              onAdd={()=>setSheet({type:'course'})} onOpen={setOpenCourseId} onDelete={requestDeleteCourse}/>}
+            {tab==='calendar' && <CalendarScreen month={month} setMonth={setMonth} selDate={selDate} setSelDate={setSelDate}
+              logs={logs} byDay={byDay} greenSet={greenSet} todayK={todayK} courseMap={courseMap}/>}
+            {tab==='settings' && <SettingsScreen settings={settings} onSettings={setSettings} storageOk={storageOk}
+              stats={{courses:courses.length,tasks:tasks.length,focus:Object.values(logs).reduce((s,l)=>s+l.focusMinutes,0)}}
+              onExport={doExport} onImport={()=>fileRef.current && fileRef.current.click()} onReset={requestReset}/>}
+          </main>
+        )}
+      </div>
+
+      {ready && <Nav tab={tab} setTab={setTab}/>}
+
+      {openCourse && <CourseDetail course={openCourse} tasks={tasks}
+        onBack={()=>setOpenCourseId(null)} onToggle={toggleTask} onDeleteItem={deleteTask}
+        onAddItem={addItem} onDeleteCourse={requestDeleteCourse}/>}
+
+      {sheet && <Sheet onClose={closeSheet}>
+        {sheet.type==='task' && <TaskForm initial={sheet.initial} presetDay={sheet.presetDay} courses={courses}
+          todayK={todayK} tomorrowK={tomorrowK} onSubmit={submitTask} onClose={closeSheet}/>}
+        {sheet.type==='course' && <CourseForm defaultColor={IOS_COLORS[courses.length%IOS_COLORS.length].v} onSubmit={addCourse} onClose={closeSheet}/>}
+        {sheet.type==='confirm' && <ConfirmView icon={sheet.icon} title={sheet.title} message={sheet.message} label={sheet.label} onConfirm={sheet.onConfirm} onClose={closeSheet}/>}
+        {sheet.type==='import' && <ImportView counts={{c:sheet.payload.courses.length,t:sheet.payload.tasks.length}} onPick={applyImport} onClose={closeSheet}/>}
+      </Sheet>}
+
+      {toast && (
+        <div key={toast.id} className="fixed z-[70] left-1/2 toast-in w-[calc(100%-2.5rem)] max-w-sm glass-strong rounded-2xl px-4 py-3 flex items-center gap-3"
+             style={{bottom:'calc(6.5rem + env(safe-area-inset-bottom))',transform:'translateX(-50%)'}} role="status">
+          <p className="flex-1 text-[13px] text-white/85 leading-snug">{toast.msg}</p>
+          {toast.action && <button type="button" onClick={()=>{toast.action.fn(); setToast(null);}}
+            className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold text-white transition-all active:scale-95 hover:bg-white/25">{toast.action.label}</button>}
+          <IconBtn n="x" label="Закрыть" s={14} onClick={()=>setToast(null)} className="w-7 h-7 text-white/40 hover:bg-white/10 shrink-0"/>
+        </div>
+      )}
+
+      <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onImportFile}/>
+    </React.Fragment>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
