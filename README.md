@@ -1,32 +1,212 @@
-# React + TypeScript + Vite
+<div align="center">
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+# 📱 Study Tracker
 
-Currently, two official plugins are available:
+**Мобильное офлайн-приложение для трекинга учёбы, планирования задач и фокусировки**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Дизайн в духе нативного Apple iOS 26 · Liquid Glass · монохромный минимализм
 
-## React Compiler
+<!-- Замените USERNAME на ваш логин GitHub (в 3 местах: бейдж сборки, ссылка бейджа, git clone) -->
+[![Build Android APK](https://github.com/USERNAME/study-tracker/actions/workflows/build-apk.yml/badge.svg)](https://github.com/USERNAME/study-tracker/actions/workflows/build-apk.yml)
+![Version](https://img.shields.io/badge/version-v1.0_MVP-blue)
+![Offline](https://img.shields.io/badge/offline--first-100%25-success)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
+![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
+![Dexie.js](https://img.shields.io/badge/Dexie.js-IndexedDB-8B5CF6)
+![Lucide](https://img.shields.io/badge/Lucide-Icons-F56565)
+![Capacitor](https://img.shields.io/badge/Capacitor-Android-119EFF?logo=capacitor&logoColor=white)
 
-## Expanding the Oxlint configuration
+</div>
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+<!-- Сюда можно добавить скриншоты: ![Скриншоты](docs/screenshots.png) -->
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+---
+
+## 📖 О проекте
+
+**Study Tracker** — это личный учебный помощник, который живёт целиком на вашем устройстве: без аккаунтов, серверов и интернета. Задачи, курсы, история фокус-сессий и календарь активности хранятся локально в IndexedDB — приложение одинаково работает в браузере и как Android-приложение.
+
+Интерфейс выполнен в стиле **Apple iOS 26 / Liquid Glass**:
+
+- 🪟 полупрозрачные «стеклянные» карточки с размытием фона (`backdrop-blur`) и тонкими световыми бликами;
+- 🌗 глубокий графитовый меш-градиент в тёмной теме и мягкий светлый фон в светлой;
+- 🎛 монохромный минимализм: белые акценты в тёмной теме, iOS-синий `#007AFF` в светлой;
+- 🛸 парящая нижняя панель навигации в форме стеклянной капсулы;
+- ✨ плавные анимации нажатий, bottom-sheet-модалки и push-переходы.
+
+## 🧭 Содержание
+
+- [О проекте](#о-проекте)
+- [Функционал v1.0](#функционал-v10)
+- [Стек технологий](#стек-технологий)
+- [Установка и запуск](#установка-и-запуск)
+- [Сборка Android APK](#сборка-android-apk)
+- [Структура проекта](#структура-проекта)
+- [Данные и приватность](#данные-и-приватность)
+- [Roadmap v2.0](#roadmap-v20)
+
+## ✅ Функционал v1.0
+
+### 📋 Сегодня
+- To-Do список учебных задач с привязкой к курсам (цветные капсулы-теги с точкой-индикатором);
+- переключение дня **Сегодня / Завтра** и фильтры **Все / Активные / Готово**;
+- создание, редактирование и удаление задач (с возможностью **отменить удаление**);
+- сводка дня: прогресс выполнения и 🔥 серия продуктивных дней;
+- встроенная плитка **Pomodoro-таймера** прямо в ленте: режимы **Работа / Отдых**, старт/пауза/сброс, звуковой сигнал и счётчик минут фокуса за день. Таймер продолжает идти при переключении вкладок, оставшееся время видно даже во вкладке браузера.
+
+### 📚 Курсы (База знаний)
+- управление учебными предметами: название + цвет метки из палитры iOS;
+- прогресс по каждому курсу — «Пройдено: X из Y» с полосой прогресса;
+- внутри курса — отдельные списки **материалов (уроков)** и **задач** с отметкой пройденного и добавлением новых пунктов;
+- поиск по названию, удаление курса с подтверждением и undo.
+
+### 🗓 Календарь
+- классическая сетка месяца с переключателем месяцев;
+- визуальная индикация дней: 🟢 день закрыт (выполнена задача или сессия таймера), 🔴 день пропущен (планы были — выполнения нет);
+- детали дня по клику: выполненные, пропущенные и запланированные задачи + минуты фокуса;
+- статистика месяца: активные дни и суммарное время фокусировки.
+
+### ⚙️ Настройки
+- **тема оформления**: светлая / тёмная / как в системе;
+- настройка длительности Pomodoro-сессий (работа и отдых) и звука;
+- **экспорт бэкапа (JSON)** — курсы, задачи, история календаря и настройки одним файлом;
+- **импорт бэкапа (JSON)** с выбором режима: *объединить* с текущими данными или *перезаписать*;
+- полный сброс базы с подтверждением (и возможностью отмены сразу после).
+
+## 🛠 Стек технологий
+
+| Технология | Роль в проекте |
+|---|---|
+| **React 19 + TypeScript** | UI-компоненты и вся логика приложения |
+| **Vite** | dev-сервер и продакшен-сборка |
+| **Tailwind CSS v4** | утилитарные стили + кастомные CSS-переменные для Liquid Glass и тем |
+| **Dexie.js** (+ dexie-react-hooks) | типизированная обёртка над IndexedDB — полностью локальное хранение без бэкенда |
+| **Lucide React** | иконки |
+| **Capacitor** | упаковка веб-приложения в нативный Android-контейнер |
+| **GitHub Actions** | облачная автосборка APK |
+| **oxlint** | линтинг |
+
+Схема базы данных (Dexie.js):
+
+```ts
+courses:      id, title, color, createdAt
+tasks:        id, courseId, title, date (YYYY-MM-DD), isCompleted,
+              completedAt, type ('todo' | 'lesson'), contentMarkdown?   // задел под v2
+activityLogs: date (YYYY-MM-DD), completedCount, focusMinutes
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## 🚀 Установка и запуск
+
+Понадобится: **Node.js 22+** (в CI используется 24), npm и Git.
+
+```bash
+# 1. Клонируем репозиторий
+git clone https://github.com/USERNAME/study-tracker.git
+cd study-tracker
+
+# 2. Устанавливаем зависимости
+npm install
+
+# 3. Запускаем dev-сервер
+npm run dev
+```
+
+Приложение откроется на `http://localhost:5173`.
+
+### 📲 Тестирование с телефона по Wi-Fi
+
+Чтобы открыть приложение на смартфоне в той же локальной сети:
+
+```bash
+npm run dev -- --host
+```
+
+Vite покажет адрес вида `http://192.168.x.x:5173` — откройте его в браузере телефона (ПК и телефон должны быть в одной Wi-Fi-сети; при первом запуске Windows может спросить разрешение брандмауэра — разрешите).
+
+> 💾 Данные хранятся отдельно в каждом браузере/устройстве. Перенести их с ПК на телефон можно через **Настройки → Экспорт/Импорт бэкапа** (нативная синхронизация — в планах v2.0).
+
+Полезные скрипты:
+
+| Команда | Что делает |
+|---|---|
+| `npm run dev` | dev-сервер с HMR |
+| `npm run build` | проверка типов + продакшен-сборка в `dist/` |
+| `npm run preview` | локальный просмотр собранной версии |
+| `npm run lint` | линтинг (oxlint) |
+
+## 🤖 Сборка Android APK
+
+Проект настроен на **автоматическую облачную сборку `.apk` через GitHub Actions** — Android Studio на своём компьютере не нужна.
+
+Workflow `.github/workflows/build-apk.yml` запускается **при каждом пуше в ветку `main`** (а также вручную через *Run workflow*) и выполняет:
+
+1. ☕ подготовку окружения: **Node.js 24 + Java 21** (Temurin);
+2. 📦 `npm ci` → `npm run build` — сборка веб-части;
+3. 🔄 `npx cap sync android` — синхронизацию ассетов в Capacitor-проект;
+4. 🏗 `./gradlew assembleDebug` — сборку debug-APK;
+5. 📤 публикацию артефакта **`study-tracker-apk`**.
+
+### Как скачать и установить
+
+1. Откройте вкладку **Actions** в репозитории;
+2. Выберите последний успешный запуск *Build Android APK*;
+3. В блоке **Artifacts** скачайте `study-tracker-apk` (внутри zip — `app-debug.apk`);
+4. Передайте файл на телефон и установите, разрешив установку из неизвестных источников.
+
+> ⚠️ Это **debug-сборка** для личного использования и тестирования, не подписанный релиз для Google Play.
+
+<details>
+<summary>Локальная сборка APK (опционально, нужны JDK 21 и Android SDK)</summary>
+
+```bash
+npm run build
+npx cap sync android
+cd android
+./gradlew assembleDebug        # Windows: gradlew.bat assembleDebug
+# APK: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+</details>
+
+## 📂 Структура проекта
+
+```text
+study-tracker/
+├── .github/workflows/
+│   └── build-apk.yml        # CI: автосборка Android APK
+├── android/                 # нативный Capacitor-проект Android
+├── src/
+│   ├── App.tsx              # все экраны, компоненты и логика приложения
+│   ├── db.ts                # Dexie: схема БД, персистентность, стартовые данные
+│   ├── index.css            # Tailwind v4 + материалы Liquid Glass, темы, анимации
+│   └── main.tsx             # точка входа React
+├── capacitor.config.ts      # конфигурация Capacitor
+├── index.html
+├── vite.config.ts
+└── package.json
+```
+
+## 🔒 Данные и приватность
+
+- **100% офлайн**: никаких аккаунтов, аналитики и сетевых запросов — вся база живёт в IndexedDB на устройстве;
+- удаление приложения (или очистка данных браузера) стирает базу — **делайте экспорт бэкапа** перед переустановкой;
+- JSON-бэкап — это ещё и способ переноса данных между ПК и смартфоном.
+
+## 🗺 Roadmap v2.0
+
+- [ ] 📦 **Импорт курсов из ZIP-архивов** прямо на устройстве — упаковка «курс в файле» и распаковка в базу знаний;
+- [ ] 📝 **Встроенный рендеринг Markdown-уроков** с интерактивными тестами (схема БД уже заложена: поля `type: 'lesson'` и `contentMarkdown`);
+- [ ] 🔄 **Синхронизация прогресса между ПК и смартфоном** по локальной сети — без облака и аккаунтов.
+
+---
+
+<div align="center">
+
+Сделано с ❤️ и ☕ для учёбы · **Study Tracker v1.0**
+
+</div>
