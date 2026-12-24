@@ -1,43 +1,58 @@
 /* src/index.css — Tailwind CSS v4 + материалы Liquid Glass */
 @import "tailwindcss";
 
-:root { color-scheme: dark; }
-html, body { margin: 0; background: #0e0e12; }
+:root {
+  color-scheme: light;
+  --bg-base: #f8fafc;
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-highlight: rgba(255, 255, 255, 0.8);
+  --glass-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.05);
+  --text-primary: #0f172a;
+  --text-secondary: rgba(15, 23, 42, 0.6);
+  --text-tertiary: rgba(15, 23, 42, 0.4);
+  --accent: #007AFF;
+  --nav-active-bg: rgba(0, 122, 255, 0.12);
+  --nav-active-text: #007AFF;
+}
+
+html, body { margin: 0; background: var(--bg-base); }
 body {
-  color: #fff; min-height: 100dvh;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 * { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled) { cursor: pointer; }
-::selection { background: rgba(255,255,255,.22); }
+::selection { background: rgba(0,122,255,.2); }
 
-/* Скроллбары в стиле приложения */
-* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+/* Скроллбары */
+* { scrollbar-width: thin; scrollbar-color: rgba(156,163,175,.3) transparent; }
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.3); }
+::-webkit-scrollbar-thumb { background: rgba(156,163,175,.3); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(156,163,175,.5); }
 .no-sb::-webkit-scrollbar { display: none; }
 .no-sb { scrollbar-width: none; }
 
-/* Графитовый меш-фон */
+/* Фон сцены (исправлен синтаксис градиента) */
 .bg-scene {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(60% 50% at 15% 0%, rgba(99,102,241,.14), transparent 62%),
-    radial-gradient(50% 42% at 88% 12%, rgba(100,210,255,.09), transparent 60%),
-    radial-gradient(55% 45% at 72% 98%, rgba(191,90,242,.10), transparent 65%),
-    radial-gradient(42% 36% at 12% 82%, rgba(48,209,88,.05), transparent 60%),
-    linear-gradient(165deg, #17171d 0%, #101015 46%, #0b0b10 100%);
+  background: 
+    radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.15), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(100, 210, 255, 0.15), transparent 25%),
+    linear-gradient(to bottom right, var(--bg-base), rgba(238, 242, 255, 0.5));
 }
-.orb { position: fixed; z-index: 0; border-radius: 50%; filter: blur(90px); pointer-events: none; }
+
+.orb { position: fixed; z-index: 0; border-radius: 50%; filter: blur(90px); pointer-events: none; opacity: 0.6; }
 .orb-a { width: 420px; height: 420px; left: -140px; top: -90px; background: radial-gradient(circle, rgba(99,102,241,.20), transparent 70%); animation: driftA 46s ease-in-out infinite alternate; }
 .orb-b { width: 360px; height: 360px; right: -120px; top: 32%; background: radial-gradient(circle, rgba(100,210,255,.12), transparent 70%); animation: driftB 38s ease-in-out infinite alternate; }
 .orb-c { width: 460px; height: 460px; left: 16%; bottom: -180px; background: radial-gradient(circle, rgba(191,90,242,.13), transparent 70%); animation: driftC 52s ease-in-out infinite alternate; }
+
 @keyframes driftA { from { transform: translate(0,0) scale(1); } to { transform: translate(90px,70px) scale(1.12); } }
 @keyframes driftB { from { transform: translate(0,0) scale(1); } to { transform: translate(-70px,-90px) scale(1.15); } }
 @keyframes driftC { from { transform: translate(0,0) scale(1); } to { transform: translate(60px,-60px) scale(.92); } }
+
 .grain {
   position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
@@ -45,47 +60,49 @@ button:not(:disabled) { cursor: pointer; }
 
 /* Материалы Liquid Glass */
 .glass {
-  background: rgba(255,255,255,.055);
-  -webkit-backdrop-filter: blur(40px) saturate(150%); backdrop-filter: blur(40px) saturate(150%);
-  border: 1px solid rgba(255,255,255,.09); border-top-color: rgba(255,255,255,.25);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.22), inset 0 0 26px rgba(255,255,255,.015), 0 18px 44px -20px rgba(0,0,0,.6);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--glass-border); border-top-color: var(--glass-highlight);
+  box-shadow: var(--glass-shadow);
 }
 .glass-soft {
   background: rgba(255,255,255,.07);
-  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(255,255,255,.1); border-top-color: rgba(255,255,255,.18);
 }
 button.glass-soft:hover { background: rgba(255,255,255,.1); }
 .glass-strong {
   background: rgba(24,24,30,.62);
-  -webkit-backdrop-filter: blur(44px) saturate(160%); backdrop-filter: blur(44px) saturate(160%);
+  backdrop-filter: blur(44px) saturate(160%); -webkit-backdrop-filter: blur(44px) saturate(160%);
   border: 1px solid rgba(255,255,255,.12); border-top-color: rgba(255,255,255,.28);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 24px 64px -16px rgba(0,0,0,.7);
 }
-.btn-primary { background: #fff; color: #000; box-shadow: 0 10px 28px -10px rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.12); }
-.btn-primary:hover { background: rgba(255,255,255,.92); }
+
+.btn-primary { background: var(--accent); color: #fff; box-shadow: 0 10px 28px -10px rgba(0,122,255,.35); }
+.btn-primary:hover { filter: brightness(1.1); }
 .btn-primary:disabled { opacity: .35; box-shadow: none; }
+
 .btn-ghost {
   background: rgba(255,255,255,.08);
   border: 1px solid rgba(255,255,255,.1); border-top-color: rgba(255,255,255,.22);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
 }
 .btn-ghost:hover { background: rgba(255,255,255,.13); }
-.btn-danger { background: rgba(255,69,58,.12); border: 1px solid rgba(255,69,58,.22); border-top-color: rgba(255,120,110,.3); color: #ff8a80; }
+
+.btn-danger { background: rgba(255,69,58,.12); border: 1px solid rgba(255,69,58,.22); color: #ff8a80; }
 .btn-danger:hover { background: rgba(255,69,58,.2); }
-.btn-danger-solid { background: #FF453A; color: #fff; box-shadow: 0 10px 26px -10px rgba(255,69,58,.5); }
-.btn-danger-solid:hover { background: #ff5a50; }
+.btn-danger-solid { background: #FF453A; color: #fff; }
 
 .field {
   background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
-  color: #fff; font-size: 16px; transition: border-color .2s, box-shadow .2s, background .2s;
+  color: var(--text-primary); font-size: 16px; transition: all .2s;
 }
-.field::placeholder { color: rgba(255,255,255,.28); }
-.field:focus { outline: none; border-color: rgba(255,255,255,.32); background: rgba(255,255,255,.07); box-shadow: 0 0 0 3px rgba(255,255,255,.07); }
+.field::placeholder { color: var(--text-tertiary); }
+.field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,122,255,.15); }
 
 .seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
-.seg button { border-radius: 999px; transition: all .25s cubic-bezier(.4,0,.2,1); color: rgba(255,255,255,.45); font-weight: 500; }
-.seg button.on { background: rgba(255,255,255,.15); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 2px 8px rgba(0,0,0,.3); }
+.seg button { border-radius: 999px; transition: all .25s cubic-bezier(.4,0,.2,1); color: var(--text-secondary); font-weight: 500; }
+.seg button.on { background: var(--nav-active-bg); color: var(--nav-active-text); box-shadow: 0 2px 8px rgba(0,0,0,.05); }
 
 /* Анимации */
 @keyframes screenIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -107,6 +124,31 @@ button.glass-soft:hover { background: rgba(255,255,255,.1); }
 @keyframes bootPulse { 0%,100% { opacity: .5; transform: scale(.96); } 50% { opacity: 1; transform: scale(1); } }
 .boot { min-height: 70dvh; display: grid; place-items: center; }
 .boot-inner { animation: bootPulse 1.6s ease-in-out infinite; text-align: center; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Темная тема */
+.dark {
+  color-scheme: dark;
+  --bg-base: #0e0e12;
+  --glass-bg: rgba(255, 255, 255, 0.055);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-highlight: rgba(255, 255, 255, 0.25);
+  --glass-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 18px 44px -20px rgba(0,0,0,.6);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.6);
+  --text-tertiary: rgba(255, 255, 255, 0.35);
+  --accent: #ffffff;
+  --nav-active-bg: rgba(255, 255, 255, 0.15);
+  --nav-active-text: #ffffff;
+}
+.dark .bg-scene {
+  background: 
+    radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.15), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(100, 210, 255, 0.12), transparent 25%),
+    linear-gradient(to bottom right, #17171d, #0b0b10);
+}
+.dark .field { background: rgba(255,255,255,.05); color: #fff; }
+.dark .btn-primary { background: #fff; color: #000; box-shadow: 0 10px 28px -10px rgba(255,255,255,.35); }
