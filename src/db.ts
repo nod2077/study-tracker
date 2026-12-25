@@ -44,11 +44,12 @@ export const sDelTask = (id: string) => guard(() => db!.tasks.delete(id));
 export const sBulkCourses = (a: Course[]) => { if (a.length) guard(() => db!.courses.bulkPut(a)); };
 export const sBulkTasks = (a: Task[]) => { if (a.length) guard(() => db!.tasks.bulkPut(a)); };
 export const sBulkLogs = (a: ActivityLog[]) => { if (a.length) guard(() => db!.activityLogs.bulkPut(a)); };
-export const sClearAll = () => {
-  guard(() => db!.courses.clear());
-  guard(() => db!.tasks.clear());
-  guard(() => db!.activityLogs.clear());
-};
+/** Атомарная замена всех данных: при ошибке транзакция откатывается. */
+export const sReplaceAll = (c: Course[], t: Task[], l: ActivityLog[]) =>
+  guard(() => db!.transaction('rw', db!.courses, db!.tasks, db!.activityLogs, async () => {
+    await Promise.all([db!.courses.clear(), db!.tasks.clear(), db!.activityLogs.clear()]);
+    await Promise.all([db!.courses.bulkPut(c), db!.tasks.bulkPut(t), db!.activityLogs.bulkPut(l)]);
+  }));
 
 export async function loadAll(): Promise<{ courses: Course[]; tasks: Task[]; logs: ActivityLog[] }> {
   if (!db) throw new Error('IndexedDB unavailable');

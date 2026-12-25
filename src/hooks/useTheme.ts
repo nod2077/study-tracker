@@ -1,29 +1,19 @@
-// src/hooks/useTheme.ts
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
-type Theme = 'light' | 'dark' | 'system';
+export type Theme = 'light' | 'dark' | 'system';
 
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window !== 'undefined') {
-      return (localStorage.getItem('theme') as Theme) || 'system';
-    }
-    return 'system';
+    try { return (localStorage.getItem('theme') as Theme | null) ?? 'system'; } catch { return 'system'; }
   });
 
   useEffect(() => {
-    const root = window.document.documentElement;
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    const isDark = theme === 'dark' || (theme === 'system' && systemDark);
-    
-    if (isDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    
-    localStorage.setItem('theme', theme);
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && mq.matches));
+    apply();
+    try { localStorage.setItem('theme', theme); } catch { /* приватный режим */ }
+    mq.addEventListener('change', apply); // реакция на смену системной темы
+    return () => mq.removeEventListener('change', apply);
   }, [theme]);
 
   return { theme, setTheme };
