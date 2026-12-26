@@ -6,8 +6,7 @@
 
 Дизайн в духе нативного Apple iOS 26 · Liquid Glass · монохромный минимализм
 
-<!-- Замените USERNAME на ваш логин GitHub (в 3 местах: бейдж сборки, ссылка бейджа, git clone) -->
-[![Build Android APK](https://github.com/USERNAME/study-tracker/actions/workflows/build-apk.yml/badge.svg)](https://github.com/USERNAME/study-tracker/actions/workflows/build-apk.yml)
+[![Build Android APK](https://github.com/nod2077/study-tracker/actions/workflows/build-apk.yml/badge.svg)](https://github.com/nod2077/study-tracker/actions/workflows/build-apk.yml)
 ![Version](https://img.shields.io/badge/version-v1.0_MVP-blue)
 ![Offline](https://img.shields.io/badge/offline--first-100%25-success)
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
@@ -106,7 +105,7 @@ activityLogs: date (YYYY-MM-DD), completedCount, focusMinutes
 
 ```bash
 # 1. Клонируем репозиторий
-git clone https://github.com/USERNAME/study-tracker.git
+git clone https://github.com/nod2077/study-tracker.git
 cd study-tracker
 
 # 2. Устанавливаем зависимости
