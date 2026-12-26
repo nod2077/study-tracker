@@ -1,6 +1,7 @@
 // src/db.ts
 import Dexie from 'dexie';
 import type { Table } from 'dexie';
+import type { QuizQuestion } from './types';
 
 /* ── Типы (схема из spec.md, готова к v2: Markdown-уроки, ZIP-импорт) ── */
 export interface Course { id: string; title: string; color: string; createdAt: number }
@@ -9,6 +10,8 @@ export interface Task {
   id: string; courseId: string | null; title: string; date: string; // YYYY-MM-DD
   isCompleted: boolean; completedAt: number | null; type: TaskType;
   contentMarkdown?: string | null;
+  quiz?: QuizQuestion[];
+  order?: number; // порядок урока из ZIP
 }
 export interface ActivityLog { date: string; completedCount: number; focusMinutes: number }
 export interface Settings { workMin: number; breakMin: number; sound: boolean }
@@ -22,6 +25,12 @@ class StudyDB extends Dexie {
     this.version(1).stores({
       courses: 'id, title, createdAt',
       tasks: 'id, courseId, date, type', // isCompleted/completedAt/contentMarkdown — поля без индекса
+      activityLogs: 'date',
+    });
+    // v2: quiz и order не индексируются, данные v1 сохраняются как есть
+    this.version(2).stores({
+      courses: 'id, title, createdAt',
+      tasks: 'id, courseId, date, type',
       activityLogs: 'date',
     });
   }
@@ -44,6 +53,14 @@ export const sDelTask = (id: string) => guard(() => db!.tasks.delete(id));
 export const sBulkCourses = (a: Course[]) => { if (a.length) guard(() => db!.courses.bulkPut(a)); };
 export const sBulkTasks = (a: Task[]) => { if (a.length) guard(() => db!.tasks.bulkPut(a)); };
 export const sBulkLogs = (a: ActivityLog[]) => { if (a.length) guard(() => db!.activityLogs.bulkPut(a)); };
+/** Курс и уроки одной транзакцией; ошибка пробрасывается вызывающему. */
+export async function sImportCourse(c: Course, t: Task[]) {
+  if (!storageOk || !db) return;
+  await db.transaction('rw', db.courses, db.tasks, async () => {
+    await db!.courses.put(c);
+    await db!.tasks.bulkPut(t);
+  });
+}
 /** Атомарная замена всех данных: при ошибке транзакция откатывается. */
 export const sReplaceAll = (c: Course[], t: Task[], l: ActivityLog[]) =>
   guard(() => db!.transaction('rw', db!.courses, db!.tasks, db!.activityLogs, async () => {

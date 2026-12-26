@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { Course, Task, ActivityLog, Settings } from './db';
 
 /* ═══════════ Локальные типы ═══════════ */
+export interface QuizQuestion { question: string; options: string[]; correctIndex: number; explanation?: string }
 export type Tab = 'today' | 'courses' | 'calendar' | 'settings';
 export type DayChoice = 'today' | 'tomorrow';
 export type Filter = 'all' | 'active' | 'done';

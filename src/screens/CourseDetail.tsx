@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
+import { LessonReader } from './LessonReader';
 import { BookOpen, ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import type { Course, TaskType, Task } from '../db';
 import { plural } from '../lib/format';
@@ -15,16 +16,22 @@ export function CourseDetail({ course, tasks, onBack, onToggle, onDeleteItem, on
 }) {
   const [title, setTitle] = useState('');
   const [type, setType] = useState<TaskType>('lesson');
+  const [readId, setReadId] = useState<string | null>(null);
   useEffect(() => {
     lockScroll();
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[data-sheet]')) onBack(); };
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[data-sheet], [data-reader]')) onBack(); };
     window.addEventListener('keydown', h);
     return () => { unlockScroll(); window.removeEventListener('keydown', h); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const items = tasks.filter(t => t.courseId === course.id);
   const done = items.filter(t => t.isCompleted).length;
-  const lessons = items.filter(t => t.type === 'lesson').sort((a, b) => (a.isCompleted ? 1 : 0) - (b.isCompleted ? 1 : 0));
+  const lessons = items.filter(t => t.type === 'lesson').sort((a, b) => a.order != null && b.order != null ? a.order - b.order : (a.isCompleted ? 1 : 0) - (b.isCompleted ? 1 : 0));
+  const reading = lessons.find(t => t.id === readId);
+  const openLesson = (e: MouseEvent, id: string) => {
+    // чекбокс и кнопка удаления внутри строки не открывают урок
+    if (!(e.target as HTMLElement).closest('button, input, label, a')) setReadId(id);
+  };
   const todos = items.filter(t => t.type === 'todo').sort((a, b) => (a.isCompleted ? 1 : 0) - (b.isCompleted ? 1 : 0));
   const valid = title.trim().length > 0;
   const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); if (!valid) return; onAddItem(course.id, title.trim(), type); setTitle(''); };
@@ -33,7 +40,7 @@ export function CourseDetail({ course, tasks, onBack, onToggle, onDeleteItem, on
       <div className="bg-scene" style={{ position: 'absolute' }}/>
       <div className="orb orb-b" style={{ position: 'absolute' }}/>
       <div className="relative h-full overflow-y-auto">
-        <div className="mx-auto max-w-md px-4 pb-12">
+        <div className="mx-auto max-w-md px-4 pb-8">
           <div className="sticky top-0 z-10 -mx-4 px-4 py-3 bg-[var(--bg-base)]/80 backdrop-blur-2xl border-b border-[var(--glass-border)] flex items-center justify-between"
             style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top))' }}>
             <button type="button" onClick={onBack} className="btn-ghost h-9 pl-2 pr-3.5 rounded-full flex items-center gap-1 text-[13px] font-medium text-[var(--text-secondary)] transition-all active:scale-95">
@@ -70,7 +77,13 @@ export function CourseDetail({ course, tasks, onBack, onToggle, onDeleteItem, on
 
           {lessons.length > 0 && <div className="mt-5">
             <SectionTitle>Материалы · {lessons.length}</SectionTitle>
-            <div className="space-y-2">{lessons.map(t => <ItemRow key={t.id} t={t} onToggle={onToggle} onDelete={onDeleteItem}/>)}</div>
+            <div className="space-y-2">{lessons.map(t => (
+              <div key={t.id} role="button" tabIndex={0} aria-label={`Открыть урок ${t.title}`} className="cursor-pointer"
+                onClick={e => openLesson(e, t.id)}
+                onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) setReadId(t.id); }}>
+                <ItemRow t={t} onToggle={onToggle} onDelete={onDeleteItem}/>
+              </div>
+            ))}</div>
           </div>}
           {todos.length > 0 && <div className="mt-5">
             <SectionTitle>Задачи · {todos.length}</SectionTitle>
@@ -79,6 +92,8 @@ export function CourseDetail({ course, tasks, onBack, onToggle, onDeleteItem, on
           {items.length === 0 && <div className="mt-5"><Empty icon={BookOpen} title="В курсе пока пусто" sub="Добавьте первый материал или задачу через форму выше."/></div>}
         </div>
       </div>
+      {reading && <LessonReader key={reading.id} lesson={reading} onBack={() => setReadId(null)}
+        onComplete={() => { if (!reading.isCompleted) onToggle(reading.id); }}/>}
     </div>
   );
 }

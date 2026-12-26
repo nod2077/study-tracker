@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { AlertTriangle, Check, Trash2, X } from 'lucide-react';
 import type { Course, TaskType, Task, ActivityLog, Settings } from './db';
-import { sPutCourse, sPutTask, sPutLog, sDelCourse, sDelTask, sBulkCourses, sBulkTasks, sBulkLogs, sReplaceAll, loadAll, loadSettings, fmtKey, addDays, keyToDate, uid, IOS_COLORS, buildSeed } from './db';
+import { sPutCourse, sPutTask, sPutLog, sDelCourse, sDelTask, sBulkCourses, sBulkTasks, sBulkLogs, sReplaceAll, sImportCourse, loadAll, loadSettings, fmtKey, addDays, keyToDate, uid, IOS_COLORS, buildSeed } from './db';
 import { plural } from './lib/format';
 import type { Tab, DayChoice, Filter, SheetState, ToastState, ByDay, TimerProps } from './types';
 import { IconBtn } from './components/atoms';
@@ -15,6 +15,7 @@ import { Nav } from './components/Nav';
 import { Sheet } from './components/Sheet';
 import { TaskForm, CourseForm, ConfirmView, ImportView } from './components/forms';
 import { downloadBackup, sanitize } from './lib/backup';
+import { readCourseZip, parseQuiz, ZipImportError } from './lib/importZip';
 import { useTheme } from './hooks/useTheme';
 import { usePomodoro } from './hooks/usePomodoro';
 
@@ -183,6 +184,22 @@ export default function App() {
     }, 6000);
   };
 
+  /* Импорт курса из ZIP */
+  const importZip = async (file: File) => {
+    try {
+      const color = IOS_COLORS[courses.length % IOS_COLORS.length].v;
+      const { course, lessons, skipped } = await readCourseZip(file, color, todayK);
+      await sImportCourse(course, lessons);
+      setCourses(p => [...p, course]); setTasks(p => [...p, ...lessons]); setQuery('');
+      const n = lessons.length;
+      showToast(`Курс «${course.title}» импортирован: ${n} ${plural(n, ['урок', 'урока', 'уроков'])}`
+        + (skipped.length ? `. Пропущены с ошибками: ${skipped.join(', ')}` : ''), null, 6000);
+    } catch (e) {
+      console.warn(e);
+      showToast(e instanceof ZipImportError ? e.message : 'Не удалось сохранить курс из архива', null, 6000);
+    }
+  };
+
   /* Бэкапы */
   const doExport = () => {
     downloadBackup({ settings, courses, tasks, activityLogs: Object.values(logs) }, todayK);
@@ -195,6 +212,18 @@ export default function App() {
       const raw = JSON.parse(await file.text()) as Record<string, unknown>;
       if (!raw || typeof raw !== 'object' || (!Array.isArray(raw.courses) && !Array.isArray(raw.tasks))) throw new Error('bad');
       const p = sanitize(raw, todayK);
+      // возвращаем поля уроков, которые sanitize может не переносить
+      const src = new Map((Array.isArray(raw.tasks) ? raw.tasks as Partial<Task>[] : []).map(t => [t?.id, t] as const));
+      p.tasks = p.tasks.map(t => {
+        const r = src.get(t.id); if (!r) return t;
+        const quiz = parseQuiz(r.quiz);
+        return {
+          ...t,
+          ...(typeof r.contentMarkdown === 'string' && { contentMarkdown: r.contentMarkdown }),
+          ...(quiz.length > 0 && { quiz }),
+          ...(typeof r.order === 'number' && { order: r.order }),
+        };
+      });
       if (p.courses.length === 0 && p.tasks.length === 0) { showToast('В файле нет данных для импорта'); return; }
       setSheet({ type: 'import', payload: p });
     } catch { showToast('Не удалось прочитать файл бэкапа'); }
@@ -271,7 +300,7 @@ export default function App() {
               onEdit={t => setSheet({ type: 'task', initial: t, presetDay: day })}
               onDelete={deleteTask} onToggle={toggleTask} timer={timerProps}/>}
             {tab === 'courses' && <CoursesScreen courses={courses} tasks={tasks} query={query} setQuery={setQuery}
-              onAdd={() => setSheet({ type: 'course' })} onOpen={setOpenCourseId} onDelete={requestDeleteCourse}/>}
+              onAdd={() => setSheet({ type: 'course' })} onOpen={setOpenCourseId} onDelete={requestDeleteCourse} onImportZip={importZip}/>}
             {tab === 'calendar' && <CalendarScreen month={month} setMonth={setMonth} selDate={selDate} setSelDate={setSelDate}
               logs={logs} byDay={byDay} greenSet={greenSet} todayK={todayK} courseMap={courseMap}/>}
             {tab === 'settings' && <SettingsScreen settings={settings} onSettings={setSettings} storageOk={storageOk}
@@ -282,7 +311,11 @@ export default function App() {
         )}
       </div>
 
-      {ready && <Nav tab={tab} setTab={setTab}/>}
+      {/* обёртка на весь экран: fixed-панель внутри сохраняет своё положение и уезжает вместе с ней */}
+      {ready && <div className={`fixed inset-0 z-40 pointer-events-none [&>*]:pointer-events-auto transition-[translate,opacity,visibility] duration-300 ${
+        openCourse ? 'translate-y-28 opacity-0 invisible [&>*]:!pointer-events-none' : 'translate-y-0 opacity-100'}`}>
+        <Nav tab={tab} setTab={setTab}/>
+      </div>}
 
       {openCourse && <CourseDetail course={openCourse} tasks={tasks}
         onBack={() => setOpenCourseId(null)} onToggle={toggleTask} onDeleteItem={deleteTask}

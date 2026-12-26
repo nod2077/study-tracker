@@ -1,18 +1,37 @@
-import { BookOpen, ChevronRight, Search, Trash2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { BookOpen, FileArchive, ChevronRight, Search, Trash2, X } from 'lucide-react';
 import type { Course, Task } from '../db';
 import { plural } from '../lib/format';
 import { IconBtn, Bar, PageHeader, Empty } from '../components/atoms';
 
 /* ═══════════ Экран «Курсы» ═══════════ */
-export function CoursesScreen({ courses, tasks, query, setQuery, onAdd, onOpen, onDelete }: {
+export function CoursesScreen({ courses, tasks, query, setQuery, onAdd, onOpen, onDelete, onImportZip }: {
   courses: Course[]; tasks: Task[]; query: string; setQuery: (s: string) => void;
   onAdd: () => void; onOpen: (id: string) => void; onDelete: (c: Course) => void;
+  onImportZip: (file: File) => Promise<void>;
 }) {
+  const zipRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
   const q = query.trim().toLowerCase();
   const shown = courses.filter(c => c.title.toLowerCase().includes(q));
   return (
     <div>
-      <PageHeader title="Курсы" sub={`База знаний · ${courses.length} ${plural(courses.length, ['курс', 'курса', 'курсов'])}`} onAdd={onAdd} addLabel="Новый курс"/>
+      <div className="flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <PageHeader title="Курсы" sub={`База знаний · ${courses.length} ${plural(courses.length, ['курс', 'курса', 'курсов'])}`} onAdd={onAdd} addLabel="Новый курс"/>
+        </div>
+        <button type="button" disabled={busy} onClick={() => zipRef.current?.click()} aria-label="Импорт ZIP" title="Импорт ZIP"
+          className="glass w-10 h-10 shrink-0 rounded-full grid place-items-center transition-all active:scale-95 disabled:opacity-40">
+          <FileArchive size={18} className={busy ? 'pulse-dot' : ''}/>
+        </button>
+        <input ref={zipRef} type="file" accept=".zip,application/zip" className="hidden"
+          onChange={async e => {
+            const file = e.target.files?.[0]; e.target.value = '';
+            if (!file) return;
+            setBusy(true);
+            try { await onImportZip(file); } finally { setBusy(false); }
+          }}/>
+      </div>
       <div className="relative mt-4">
         <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] pointer-events-none"/>
         <input value={query} onChange={e => setQuery(e.target.value)} aria-label="Поиск курса"
