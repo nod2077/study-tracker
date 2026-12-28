@@ -3,7 +3,7 @@ import type { Course, Task, ActivityLog, Settings } from './db';
 
 /* ═══════════ Локальные типы ═══════════ */
 export interface QuizQuestion { question: string; options: string[]; correctIndex: number; explanation?: string }
-export type Tab = 'today' | 'courses' | 'calendar' | 'settings';
+export type Tab = 'today' | 'focus' | 'courses' | 'settings';
 export type DayChoice = 'today' | 'tomorrow';
 export type Filter = 'all' | 'active' | 'done';
 export type TimerMode = 'work' | 'break';
@@ -12,7 +12,8 @@ export type SheetState =
   | { type: 'task'; initial: Task | null; presetDay: DayChoice }
   | { type: 'course' }
   | { type: 'confirm'; icon: LucideIcon; title: string; message: string; label: string; onConfirm: () => void }
-  | { type: 'import'; payload: SanitizedBackup };
+  | { type: 'import'; payload: SanitizedBackup }
+  | { type: 'calendar' };
 export interface ToastState { id: number; msg: string; action: { label: string; fn: () => void } | null; dur: number }
 export interface ByDay { done: Record<string, Task[]>; planned: Record<string, Task[]>; missed: Record<string, Task[]> }
 export interface TimerProps {

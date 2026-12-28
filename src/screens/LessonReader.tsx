@@ -20,19 +20,19 @@ export function LessonReader({ lesson, onBack, onComplete }: {
 
   return (
     <div data-reader className="absolute inset-0 z-20 push-in bg-[var(--bg-base)]">
-      <div className="bg-scene" style={{ position: 'absolute' }}/>
       <div className="relative h-full overflow-y-auto">
-        <div className="mx-auto max-w-md px-4 pb-8">
-          <div className="sticky top-0 z-10 -mx-4 px-4 py-3 bg-[var(--bg-base)]/80 backdrop-blur-2xl border-b border-[var(--glass-border)]"
-            style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top))' }}>
-            <button type="button" onClick={onBack} className="btn-ghost h-9 pl-2 pr-3.5 rounded-full flex items-center gap-1 text-[13px] font-medium text-[var(--text-secondary)] active:scale-95">
+        <div className="mx-auto max-w-md px-4 pb-10">
+          <div className="sticky top-0 z-10 -mx-4 px-4 pb-3 bg-[var(--bg-base)]"
+            style={{ paddingTop: 'calc(2.5rem + env(safe-area-inset-top))' }}>
+            <button type="button" onClick={onBack}
+              className="btn-ghost h-9 pl-2 pr-3.5 rounded-full flex items-center gap-1 text-[13px] font-medium text-[var(--text-secondary)] transition-transform duration-150 active:scale-[0.97]">
               <ChevronLeft size={17}/>Назад
             </button>
           </div>
 
-          <h1 className="text-[26px] font-bold tracking-tight mt-5 text-[var(--text-primary)]">{lesson.title}</h1>
+          <h1 className="page-title mt-2">{lesson.title}</h1>
 
-          <article className="glass rounded-3xl p-5 mt-4 md">
+          <article className="glass rounded-[20px] p-5 mt-4 md">
             {lesson.contentMarkdown?.trim() ? (
               <Markdown remarkPlugins={[remarkGfm]} components={{
                 a: ({ node: _, ...p }) => <a {...p} target="_blank" rel="noreferrer"/>,
@@ -42,12 +42,12 @@ export function LessonReader({ lesson, onBack, onComplete }: {
           </article>
 
           {quiz.length > 0 && <section className="mt-6">
-            <h2 className="text-[18px] font-bold text-[var(--text-primary)]">Проверка знаний</h2>
+            <h2 className="text-[18px] font-semibold tracking-tight text-[var(--text-primary)]">Проверка знаний</h2>
             {quiz.map((q, i) => {
               const picked = answers[i];
               const done = picked !== undefined;
               return (
-                <div key={i} className="glass rounded-3xl p-4 mt-3">
+                <div key={i} className="glass rounded-[20px] p-4 mt-3">
                   <p className="text-[15px] font-semibold">{i + 1}. {q.question}</p>
                   <div className="space-y-2 mt-3">
                     {q.options.map((o, j) => {
@@ -56,9 +56,8 @@ export function LessonReader({ lesson, onBack, onComplete }: {
                       return (
                         <button key={j} type="button" disabled={done} aria-pressed={picked === j}
                           onClick={() => setAnswers(a => ({ ...a, [i]: j }))}
-                          className={`w-full flex items-center justify-between gap-2 text-left text-[14px] rounded-2xl px-4 py-3 border transition-all active:scale-[0.98] ${
-                            good ? 'border-[#30D158] bg-[#30D158]/15' : bad ? 'border-[#FF453A] bg-[#FF453A]/15'
-                              : 'border-[var(--text-primary)]/10 bg-[var(--text-primary)]/5'}`}>
+                          className={`w-full flex items-center justify-between gap-2 text-left text-[14px] rounded-[12px] px-4 py-3 transition-transform duration-150 active:scale-[0.98] ${
+                            good ? 'bg-[#30D158]/15' : bad ? 'bg-[#FF453A]/15' : 'bg-[var(--control-bg)]'}`}>
                           <span>{o}</span>
                           {good && <Check size={17} className="shrink-0 text-[#30D158]" aria-label="Верно"/>}
                           {bad && <X size={17} className="shrink-0 text-[#FF453A]" aria-label="Неверно"/>}
@@ -72,12 +71,15 @@ export function LessonReader({ lesson, onBack, onComplete }: {
             })}
             {answered === quiz.length && <div className="flex items-center justify-between mt-3 text-[14px]">
               <span>Результат: <b>{right} из {quiz.length}</b></span>
-              <button type="button" onClick={() => setAnswers({})} className="glass rounded-full px-4 py-2 text-[13px] active:scale-95">Пройти ещё раз</button>
+              <button type="button" onClick={() => setAnswers({})}
+                className="bg-[var(--control-bg)] rounded-full px-4 py-2 text-[13px] font-medium transition-transform duration-150 active:scale-[0.97]">
+                Пройти ещё раз
+              </button>
             </div>}
           </section>}
 
           <button type="button" onClick={onComplete} disabled={lesson.isCompleted}
-            className="btn-primary w-full h-12 mt-6 rounded-full font-semibold flex items-center justify-center gap-2 active:scale-95">
+            className="btn-primary w-full h-12 mt-6 rounded-[16px] font-semibold flex items-center justify-center gap-2 transition-transform duration-150 active:scale-[0.97]">
             <Check size={18}/>{lesson.isCompleted ? 'Урок завершён' : 'Завершить урок'}
           </button>
         </div>

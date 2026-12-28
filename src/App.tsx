@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { AlertTriangle, Check, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Plus, Trash2, X } from 'lucide-react';
 import type { Course, TaskType, Task, ActivityLog, Settings } from './db';
 import { sPutCourse, sPutTask, sPutLog, sDelCourse, sDelTask, sBulkCourses, sBulkTasks, sBulkLogs, sReplaceAll, sImportCourse, loadAll, loadSettings, fmtKey, addDays, keyToDate, uid, IOS_COLORS, buildSeed } from './db';
 import { plural } from './lib/format';
-import type { Tab, DayChoice, Filter, SheetState, ToastState, ByDay, TimerProps } from './types';
+import type { Tab, DayChoice, SheetState, ToastState, ByDay, TimerProps } from './types';
 import { IconBtn } from './components/atoms';
 import { TodayScreen } from './screens/TodayScreen';
+import { FocusScreen } from './screens/FocusScreen';
 import { CoursesScreen } from './screens/CoursesScreen';
 import { CourseDetail } from './screens/CourseDetail';
 import { CalendarScreen } from './screens/CalendarScreen';
@@ -29,12 +30,11 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [tab, setTab] = useState<Tab>(() => {
     const t = localStorage.getItem('st_tab');
-    return (['today', 'courses', 'calendar', 'settings'] as const).includes(t as Tab) ? (t as Tab) : 'today';
+    return (['today', 'focus', 'courses', 'settings'] as const).includes(t as Tab) ? (t as Tab) : 'today';
   });
   const [todayK, setTodayK] = useState(() => fmtKey(new Date()));
   const tomorrowK = useMemo(() => fmtKey(addDays(keyToDate(todayK), 1)), [todayK]);
   const [day, setDay] = useState<DayChoice>('today');
-  const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [openCourseId, setOpenCourseId] = useState<string | null>(null);
   const [month, setMonth] = useState(() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() }; });
@@ -281,28 +281,23 @@ export default function App() {
 
   return (
     <>
-      <div className="bg-scene"/>
-      <div className="orb orb-a"/><div className="orb orb-b"/><div className="orb orb-c"/>
-      <div className="grain"/>
-
-      <div className="relative z-10 mx-auto max-w-md px-4 pb-28 min-h-screen"
-        style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top))' }}>
+      <div className="relative z-10 mx-auto max-w-md px-4 pb-32 min-h-[100dvh]"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         {!ready ? (
           <div className="boot"><div className="boot-inner">
-            <div className="w-14 h-14 mx-auto mb-3 rounded-2xl glass grid place-items-center"><Check size={24} strokeWidth={2.4}/></div>
+            <div className="w-14 h-14 mx-auto mb-3 rounded-[16px] glass grid place-items-center"><Check size={24} strokeWidth={2.4}/></div>
             <p className="text-[13px] text-[var(--text-tertiary)]">Загружаем ваши данные…</p>
           </div></div>
         ) : (
           <main key={tab} className="screen-in">
             {tab === 'today' && <TodayScreen day={day} setDay={setDay} todayK={todayK} tomorrowK={tomorrowK}
-              tasks={tasks} courseMap={courseMap} filter={filter} setFilter={setFilter} streak={streak}
-              onAdd={() => setSheet({ type: 'task', initial: null, presetDay: day })}
+              tasks={tasks} courseMap={courseMap} streak={streak}
               onEdit={t => setSheet({ type: 'task', initial: t, presetDay: day })}
-              onDelete={deleteTask} onToggle={toggleTask} timer={timerProps}/>}
+              onDelete={deleteTask} onToggle={toggleTask}
+              onOpenCalendar={() => setSheet({ type: 'calendar' })}/>}
+            {tab === 'focus' && <FocusScreen timer={timerProps}/>}
             {tab === 'courses' && <CoursesScreen courses={courses} tasks={tasks} query={query} setQuery={setQuery}
-              onAdd={() => setSheet({ type: 'course' })} onOpen={setOpenCourseId} onDelete={requestDeleteCourse} onImportZip={importZip}/>}
-            {tab === 'calendar' && <CalendarScreen month={month} setMonth={setMonth} selDate={selDate} setSelDate={setSelDate}
-              logs={logs} byDay={byDay} greenSet={greenSet} todayK={todayK} courseMap={courseMap}/>}
+              onOpen={setOpenCourseId} onImportZip={importZip}/>}
             {tab === 'settings' && <SettingsScreen settings={settings} onSettings={setSettings} storageOk={storageOk}
               stats={{ courses: courses.length, tasks: tasks.length, focus: Object.values(logs).reduce((s, l) => s + l.focusMinutes, 0) }}
               onExport={doExport} onImport={() => fileRef.current?.click()} onReset={requestReset}
@@ -317,6 +312,20 @@ export default function App() {
         <Nav tab={tab} setTab={setTab}/>
       </div>}
 
+      {ready && !openCourse && !sheet && (tab === 'today' || tab === 'courses') && (
+        <button
+          type="button"
+          aria-label={tab === 'today' ? 'Новая задача' : 'Новый курс'}
+          title={tab === 'today' ? 'Новая задача' : 'Новый курс'}
+          onClick={() => setSheet(tab === 'today'
+            ? { type: 'task', initial: null, presetDay: day }
+            : { type: 'course' })}
+          className="fixed bottom-[84px] right-5 z-40 w-14 h-14 rounded-full bg-[var(--accent)] text-white grid place-items-center shadow-[0_10px_26px_-8px_rgba(13,132,255,0.65)] transition-transform duration-150 active:scale-[0.97]"
+        >
+          <Plus size={26} strokeWidth={2.4}/>
+        </button>
+      )}
+
       {openCourse && <CourseDetail course={openCourse} tasks={tasks}
         onBack={() => setOpenCourseId(null)} onToggle={toggleTask} onDeleteItem={deleteTask}
         onAddItem={addItem} onDeleteCourse={requestDeleteCourse}/>}
@@ -327,11 +336,13 @@ export default function App() {
         {sheet.type === 'course' && <CourseForm defaultColor={IOS_COLORS[courses.length % IOS_COLORS.length].v} onSubmit={addCourse} onClose={closeSheet}/>}
         {sheet.type === 'confirm' && <ConfirmView icon={sheet.icon} title={sheet.title} message={sheet.message} label={sheet.label} onConfirm={sheet.onConfirm} onClose={closeSheet}/>}
         {sheet.type === 'import' && <ImportView counts={{ c: sheet.payload.courses.length, t: sheet.payload.tasks.length }} onPick={applyImport} onClose={closeSheet}/>}
+        {sheet.type === 'calendar' && <CalendarScreen month={month} setMonth={setMonth} selDate={selDate} setSelDate={setSelDate}
+          logs={logs} byDay={byDay} greenSet={greenSet} todayK={todayK} courseMap={courseMap}/>}
       </Sheet>}
 
       {toast && (
         <div key={toast.id} role="status"
-          className="fixed z-[70] left-1/2 toast-in w-[calc(100%-2.5rem)] max-w-sm glass-strong rounded-2xl px-4 py-3 flex items-center gap-3"
+          className="fixed z-[70] left-1/2 toast-in w-[calc(100%-2.5rem)] max-w-sm glass-strong rounded-[16px] px-4 py-3 flex items-center gap-3"
           style={{ bottom: 'calc(6.5rem + env(safe-area-inset-bottom))', transform: 'translateX(-50%)' }}>
           <p className="flex-1 text-[13px] text-white/85 leading-snug">{toast.msg}</p>
           {toast.action && <button type="button" onClick={() => { toast.action!.fn(); setToast(null); }}
